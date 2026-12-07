@@ -11,9 +11,8 @@
 *.glb
 *.pdf
 
-# Published media: README screenshots and the video tour.
+# Published media: README screenshots. (The video tour is a GitHub attachment, not in git.)
 !docs/screenshots/**
-!docs/tour/*.mp4
 
 # The original 2D card and its artwork (only the files directly in these folders; see PUBLISHED_DIRS in tools/media.py).
 !www/house/*.png

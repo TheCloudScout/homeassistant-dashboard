@@ -25,7 +25,7 @@ from typing import List, NamedTuple, Tuple
 MEDIA_EXT = frozenset({".mp4", ".mov", ".png", ".jpg", ".jpeg", ".webp", ".gif",
                        ".blend", ".blend1", ".glb", ".pdf"})
 # Published with the repo, so not treated as media: everything below these globs...
-ALLOWLIST = ("docs/screenshots/*", "docs/tour/*")
+ALLOWLIST = ("docs/screenshots/*",)
 # ...and the files directly inside these folders (the original 2D card and its artwork).
 # Subfolders are not included, so the 3D world in www/house/world stays media.
 PUBLISHED_DIRS = frozenset({"www/house", "stills", "art/masters", "art/overlays",

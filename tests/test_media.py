@@ -26,14 +26,15 @@ class MediaTests(unittest.TestCase):
     def tearDown(self):
         self._tmp.cleanup()
 
-    def test_find_media_skips_allowlisted(self):
+    def test_find_media_skips_screenshots_but_not_tour_videos(self):
         write(self.repo, "www/house/world/day/views/car.png")
         write(self.repo, "docs/screenshots/day/car.png")
         write(self.repo, "docs/tour/tour.mp4")
         write(self.repo, ".git/objects/x.png")
         write(self.repo, "tools/__pycache__/a.png")
         write(self.repo, "tools/media.py")
-        self.assertEqual(media.find_media(self.repo), ["www/house/world/day/views/car.png"])
+        # The tour is uploaded to GitHub as an attachment, so it stays out of git like other media.
+        self.assertEqual(media.find_media(self.repo), ["docs/tour/tour.mp4", "www/house/world/day/views/car.png"])
 
     def test_find_media_skips_2d_card_files_but_not_the_3d_world(self):
         for rel in ["www/house/driveway.png", "stills/canal.png", "art/masters/pergola.png",
