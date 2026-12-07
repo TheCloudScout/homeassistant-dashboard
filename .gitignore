@@ -15,6 +15,14 @@
 !docs/screenshots/**
 !docs/tour/*.mp4
 
+# The original 2D card and its artwork (only the files directly in these folders; see PUBLISHED_DIRS in tools/media.py).
+!www/house/*.png
+!stills/*.png
+!art/masters/*.png
+!art/overlays/*.png
+!art/sources/*.png
+!art/sources/kliko/*.png
+
 # Local only
 tools/scrub.local.json
 *.local.*

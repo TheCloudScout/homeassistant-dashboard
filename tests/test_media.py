@@ -35,6 +35,16 @@ class MediaTests(unittest.TestCase):
         write(self.repo, "tools/media.py")
         self.assertEqual(media.find_media(self.repo), ["www/house/world/day/views/car.png"])
 
+    def test_find_media_skips_2d_card_files_but_not_the_3d_world(self):
+        for rel in ["www/house/driveway.png", "stills/canal.png", "art/masters/pergola.png",
+                    "art/overlays/dutch-flag.png", "art/sources/flag-prop.png", "art/sources/kliko/blue.png",
+                    "www/house/world/day/views/car.png", "art/world/textures/brick.png", "previews/kliko-blue.png"]:
+            write(self.repo, rel)
+        self.assertEqual(media.find_media(self.repo), ["art/world/textures/brick.png", "previews/kliko-blue.png",
+                                                       "www/house/world/day/views/car.png"])
+        self.assertTrue(media.is_published("stills/canal.png"))
+        self.assertFalse(media.is_published("www/house/world/day/views/car.png"))
+
     def test_manifest_roundtrip_with_spaces(self):
         entries = [media.Entry("previews/world-review/Camera viewpoint - car.blend", 12, "ab" * 32, "_superseded")]
         media.write_manifest(self.manifest, entries)

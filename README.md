@@ -63,13 +63,14 @@ area button --> input_select.huis_gebied --> house-camera-card
 | [home-assistant/dashboard](home-assistant/dashboard) | The live 'Huis' dashboard and its resources, exported from my HA |
 | [home-assistant/config](home-assistant/config) | `configuration.yaml`, automations, scripts, scenes, template files, rest commands and every UI helper |
 | [home-assistant/examples](home-assistant/examples) | Small starter cards to try the camera card on its own |
-| [www/house](www/house) | The card, the standalone player and its JavaScript. Copy this to `/config/www/house/` |
+| [www/house](www/house) | The card, the standalone player and its JavaScript (plus the images of the original 2D card). Copy this to `/config/www/house/` |
+| [stills](stills), [art/masters](art/masters) | The original 2D artwork the 3D house was built from |
 | [art/world](art/world) | The Blender build and render scripts for the house |
 | [art/winter](art/winter) | The snowy version |
 | [tools](tools) | Packing, media backup, the config export and the privacy scrubber |
 | [docs](docs) | Screenshots, the card reference and the original 2D card |
 
-What you won't find here are the rendered videos, pictures and Blender scenes. That's about 1.2 GB of media of our actual house, and I'd rather not put that on GitHub. They live in my OneDrive instead. [media-manifest.tsv](media-manifest.tsv) lists every file with its size and SHA-256, so I can always check the backup is complete. See [Media and backup](#media-and-backup) below.
+What you won't find here are the rendered 3D videos, pictures and Blender scenes. That's about 1.2 GB of media of our actual house, and I'd rather not put that on GitHub. The original 2D artwork is the exception (about 20 MB), because everything else was built from it. They live in my OneDrive instead. [media-manifest.tsv](media-manifest.tsv) lists every file with its size and SHA-256, so I can always check the backup is complete. See [Media and backup](#media-and-backup) below.
 
 Everything private in the exported config was replaced with placeholders: IP addresses (`<HA_HOST>`, `<WALL_PANEL_IP>`, `<PRIVATE_IP>`), coordinates (`<LAT>`, `<LON>`), our town, names and Spotify playlist IDs. If you copy something, put your own values back in.
 
@@ -137,6 +138,10 @@ All of this came together in about ten days (28 November to 7 December 2026), mo
 2. **2D first.** Codex used its built-in image generation to turn those photos into isometric 'game art' stills, in the style of an early-2000s strategy game. Have a look at the prompts in [scene-prompts.txt](art/sources/scene-prompts.txt) and [solar-and-highland-prompts.txt](art/sources/solar-and-highland-prompts.txt). They are very specific ("EXACTLY THREE pear trees, each in its OWN square Corten planter", "no house number or legible license plate"). Small local edits then added the pear trees, the Highland and the garage cutaway. The solar panels were counted and drawn by a little C++ program ([solar-overlay.cpp](art/sources/solar-overlay.cpp)), so the number of panels matches the real roof.
 3. **Then 3D.** A still can't fly a camera around, so Codex rebuilt the house as a blockout in metres. It even wrote its own tiny ray tracer ([render.cpp](art/sources/early-blockout/render.cpp)) to check the first stills. After that came the full Blender scene, written entirely in Python, with materials sampled from my photos and the Highland dressed up to match ours.
 4. **Rendering.** We went back and forth on the camera positions until every view looked right on the panel. Codex then rendered everything in Cycles on my Mac's GPU and encoded the moves with FFmpeg. The state overlays, all 27 sun shade combinations and a complete winter version followed. (In the snow you can see the dry patch where the car was parked ❄️.)
+
+![The original 2D artwork next to the 3D scene, in the evening and in daylight](docs/screenshots/2d/original-vs-3d.jpg)
+
+*Left: the original 2D artwork. Middle and right: the 3D scene Codex built to match it, in the evening and in daylight.*
 
 ### Claude (mostly Opus 5.5): everything inside Home Assistant
 
@@ -275,7 +280,11 @@ The tests run with `python3 -m unittest discover -s tests -t .`
 
 ## The original 2D artwork
 
-Before the 3D house there was a set of hand-drawn isometric stills with a `picture-elements` card. That card and its build tool still work. See [docs/legacy-2d-card.md](docs/legacy-2d-card.md).
+Before the 3D house there was a set of isometric 'game art' stills with a plain `picture-elements` card. They were the reference for everything in 3D, so they're all in this repo: the six stills in [stills](stills), the full-size masters in [art/masters](art/masters), the overlays and props in [art/overlays](art/overlays) and [art/sources](art/sources), and the ready-to-use card images in [www/house](www/house). That card and its build tool still work. See [docs/legacy-2d-card.md](docs/legacy-2d-card.md).
+
+| Driveway | Canal | Pergola |
+| --- | --- | --- |
+| ![The driveway in 2D](stills/driveway.png) | ![The canal side in 2D](stills/canal.png) | ![The pergola in 2D](stills/pergola.png) |
 
 ## Credits
 

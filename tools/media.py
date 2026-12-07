@@ -16,6 +16,7 @@ import argparse
 import fnmatch
 import hashlib
 import os
+import posixpath
 import shutil
 import sys
 from pathlib import Path
@@ -23,8 +24,12 @@ from typing import List, NamedTuple, Tuple
 
 MEDIA_EXT = frozenset({".mp4", ".mov", ".png", ".jpg", ".jpeg", ".webp", ".gif",
                        ".blend", ".blend1", ".glb", ".pdf"})
-# Published with the repo, so not treated as media.
+# Published with the repo, so not treated as media: everything below these globs...
 ALLOWLIST = ("docs/screenshots/*", "docs/tour/*")
+# ...and the files directly inside these folders (the original 2D card and its artwork).
+# Subfolders are not included, so the 3D world in www/house/world stays media.
+PUBLISHED_DIRS = frozenset({"www/house", "stills", "art/masters", "art/overlays",
+                            "art/sources", "art/sources/kliko"})
 SKIP_DIRS = {".git", "__pycache__", ".venv", ".superpowers"}
 # Kept, but parked under _superseded/ in the media folder.
 SUPERSEDED = ("previews/world-review/Camera viewpoint*.blend", "*.blend1")
@@ -51,6 +56,11 @@ def _matches(rel: str, globs) -> bool:
     return any(fnmatch.fnmatch(rel, g) for g in globs)
 
 
+def is_published(rel: str) -> bool:
+    """True for media that is committed to git instead of kept in the media folder."""
+    return _matches(rel, ALLOWLIST) or posixpath.dirname(rel) in PUBLISHED_DIRS
+
+
 def find_media(repo: Path) -> List[str]:
     found = []
     for dirpath, dirnames, filenames in os.walk(repo):
@@ -59,7 +69,7 @@ def find_media(repo: Path) -> List[str]:
             if Path(name).suffix.lower() not in MEDIA_EXT:
                 continue
             rel = (Path(dirpath) / name).relative_to(repo).as_posix()
-            if not _matches(rel, ALLOWLIST):
+            if not is_published(rel):
                 found.append(rel)
     return sorted(found)
 
