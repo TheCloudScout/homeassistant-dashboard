@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>House cameras</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #0b0e12; color: #f2e9d9; font: 1rem system-ui, sans-serif }
+    main { width: min(100%, 752px); margin: auto }
+    .stage { position: relative; aspect-ratio: 752 / 640; background: #11141a }
+    .stage img, .stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain }
+    [hidden] { display: none !important }
+    nav { display: flex; align-items: center; flex-wrap: wrap; padding: 6px 4px; gap: 4px; background: #15191e }
+    .embedded main { height: 100vh; height: 100dvh; display: flex; flex-direction: column }
+    .embedded .stage { flex: 1; min-height: 0; aspect-ratio: auto }
+    .embedded nav { flex: none }
+    button { min-height: 44px; padding: 0 .75em; font: inherit; background: transparent;
+             color: #cfceca; border: 1px solid transparent; border-radius: 5px; cursor: pointer }
+    button[aria-pressed=true] { background: #343335; color: #ffdcac }
+    button:focus-visible { outline: 2px solid #ffca81; outline-offset: -2px }
+    #light { margin-inline-start: auto; border-color: #565553 }
+    @media (max-width: 450px) { button { font-size: .875rem; padding-inline: .48em } }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  </style>
+</head>
+<body>
+<main>
+  <div class="stage"><img id="still" src="evening/driveway.png" width="752" height="640" alt="Driveway in the evening"></div>
+  <nav aria-label="House cameras">
+    <button type="button" data-view="driveway" aria-pressed="true">Driveway</button>
+    <button type="button" data-view="pergola" aria-pressed="false">Pergola</button>
+    <button type="button" data-view="canal" aria-pressed="false">Canal</button>
+    <button type="button" id="light" aria-label="Evening lighting" aria-pressed="true">Evening</button>
+  </nav>
+  <span role="status" class="sr"></span>
+</main>
+<script>
+  if (window.self !== window.top) document.documentElement.classList.add('embedded');
+  const stage = document.querySelector('.stage');
+  const views = document.querySelectorAll('[data-view]');
+  const light = document.querySelector('#light');
+  const status = document.querySelector('[role=status]');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let still = document.querySelector('#still');
+  let view = 'driveway';
+  let lighting = 'evening';
+  let sequence = 0;
+  let movie;
+  let timeout;
+
+  function clearMovie() {
+    clearTimeout(timeout);
+    if (movie) {
+      movie.onplaying = movie.onended = movie.onerror = movie.ontimeupdate = null;
+      movie.pause();
+      movie.removeAttribute('src');
+      movie.load();
+      movie.remove();
+      movie = null;
+    }
+  }
+
+  function select(next, mode = lighting, animate = true) {
+    const ticket = ++sequence;
+    const previous = view;
+    const playMove = animate && !reducedMotion.matches && !movie && mode === lighting &&
+      next !== previous && next !== 'canal' && previous !== 'canal';
+    clearMovie();
+    view = next;
+    lighting = mode;
+    for (const button of views) button.setAttribute('aria-pressed', String(button.dataset.view === view));
+    light.textContent = mode === 'evening' ? 'Evening' : 'Daylight';
+    light.setAttribute('aria-pressed', String(mode === 'evening'));
+    const stop = new Image(752, 640);
+    stop.alt = next[0].toUpperCase() + next.slice(1) + (mode === 'evening' ? ' in the evening' : ' in daylight');
+    stop.src = mode + '/' + next + '.png';
+    const finish = async () => {
+      try { await stop.decode(); }
+      catch {
+        if (ticket === sequence) {
+          clearMovie();
+          status.textContent = 'Could not load the ' + next + ' image.';
+        }
+        return;
+      }
+      if (ticket !== sequence) return;
+      still.replaceWith(stop);
+      still = stop;
+      clearMovie();
+      status.textContent = stop.alt;
+    };
+    if (!playMove) { finish(); return; }
+    const video = document.createElement('video');
+    movie = video;
+    video.muted = true;
+    video.playsInline = true;
+    video.hidden = true;
+    video.setAttribute('aria-hidden', 'true');
+    stage.append(video);
+    video.onplaying = () => { video.hidden = false; };
+    // A stalled or unsupported video falls through to its destination still.
+    const watchdog = () => { clearTimeout(timeout); timeout = setTimeout(finish, 4000); };
+    video.ontimeupdate = watchdog;
+    video.onended = video.onerror = finish;
+    video.src = mode + '/' + previous + '-' + next + '.mp4';
+    watchdog();
+    video.play().catch(finish);
+  }
+
+  for (const button of views) button.onclick = () => {
+    if (button.dataset.view !== view) select(button.dataset.view);
+  };
+  light.onclick = () => select(view, lighting === 'evening' ? 'day' : 'evening', false);
+  reducedMotion.addEventListener('change', () => { if (movie && reducedMotion.matches) select(view, lighting, false); });
+</script>
+</body>
+</html>

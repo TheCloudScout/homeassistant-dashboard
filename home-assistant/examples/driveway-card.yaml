@@ -1,0 +1,98 @@
+type: picture-elements
+image: /local/house/driveway.png
+dark_mode_filter: none
+elements:
+  - type: conditional
+    conditions:
+      - entity: input_boolean.show_garage_cutaway
+        state: "on"
+    elements:
+      - type: image
+        image: /local/house/garage-cutaway.png
+        aspect_ratio: "752:640"
+        filter: none
+        tap_action:
+          action: none
+        hold_action:
+          action: none
+        style:
+          width: 100%
+          left: 50%
+          top: 50%
+          pointer-events: none
+  - type: conditional
+    conditions:
+      - entity: device_tracker.tesla
+        state: "home"
+      - entity: binary_sensor.wall_connector_vehicle_connected
+        state: "on"
+    elements:
+      - type: image
+        image: /local/house/tesla.png
+        aspect_ratio: "752:640"
+        filter: none
+        tap_action:
+          action: none
+        hold_action:
+          action: none
+        style:
+          width: 100%
+          left: 50%
+          top: 50%
+          pointer-events: none
+  - type: conditional
+    conditions:
+      - entity: calendar.flag_days
+        state: "on"
+    elements:
+      - type: image
+        image: /local/house/dutch-flag.png
+        aspect_ratio: "752:640"
+        filter: none
+        tap_action:
+          action: none
+        hold_action:
+          action: none
+        style:
+          width: 100%
+          left: 50%
+          top: 50%
+          pointer-events: none
+  - type: conditional
+    conditions:
+      - entity: input_boolean.pear_tricolour
+        state: "on"
+    elements:
+      - type: image
+        image: /local/house/pear-tricolour.png
+        aspect_ratio: "752:640"
+        filter: none
+        tap_action:
+          action: none
+        hold_action:
+          action: none
+        style:
+          width: 100%
+          left: 50%
+          top: 50%
+          pointer-events: none
+  # One state image moves a bin between its slot behind the gate and the kerb.
+  - type: image
+    entity: sensor.kliko_collection
+    image: /local/house/kliko-stored.png
+    state_image:
+      stored: /local/house/kliko-stored.png
+      green: /local/house/kliko-green.png
+      orange: /local/house/kliko-orange.png
+      blue: /local/house/kliko-blue.png
+    aspect_ratio: "752:640"
+    filter: none
+    tap_action:
+      action: none
+    hold_action:
+      action: none
+    style:
+      width: 100%
+      left: 50%
+      top: 50%
+      pointer-events: none

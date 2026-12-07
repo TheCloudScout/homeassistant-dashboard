@@ -1,0 +1,41 @@
+# Register /local/house/world/camera-card.js?v=29 as a JavaScript module resource.
+# The card follows a Dropdown helper and flies to the matching viewpoint.
+# Put your own controls in sections below it, each with a visibility
+# condition on the same helper.
+type: custom:house-camera-card
+entity: input_select.huis_gebied
+views:
+  Overzicht: main-overview
+  Auto: car
+  Energie: energy
+  Achtertuin: back-yard
+  Zijtuin: side-yard
+  Zonwering: sun-shades
+# auto follows sun.sun: daylight above the horizon, evening below it.
+lighting: auto
+# none hides the player's own buttons and shade dropdowns.
+controls: none
+# An away car leaves the driveway empty.
+car: input_boolean.auto_thuis
+plugged: binary_sensor.wall_connector_vehicle_connected
+flag: calendar.flag_days
+bin: sensor.kliko_collection
+tricolour: input_boolean.pear_tricolour
+# A theme swaps in a seasonal set of pictures and moves from a subfolder
+# (winter/). Map each theme to an on/off entity; the first one that is on wins.
+theme:
+  winter: binary_sensor.sneeuw_ligt
+# For testing, theme can also be a dropdown whose option names the theme
+# (Geen, Winter): theme: input_select.huis_dev_thema
+# Decorations are top layers (overlays/<name>/<view>/<lighting>.png, listed in
+# overlays/overlays.json) on any theme, while their on/off entity is on.
+decorations:
+  sinterklaas: binary_sensor.sinterklaas
+# Energy opens the garage roof by default. To control it with a helper, set
+# garage: input_boolean.show_garage_cutaway
+shades:
+  links: cover.links
+  rechts: cover.rechts
+  cube: cover.cube
+grid_options:
+  columns: full

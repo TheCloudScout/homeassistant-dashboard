@@ -1,0 +1,18 @@
+# UI helpers, in configuration.yaml format.
+counter:
+  zonwering_cube_omlaag_vandaag:
+    name: Zonwering Cube omlaag vandaag
+    initial: 0
+    step: 1
+    restore: true
+    icon: mdi:counter
+    maximum: null
+    minimum: null
+  zonwering_screens_omlaag_vandaag:
+    name: Zonwering screens omlaag vandaag
+    initial: 0
+    step: 1
+    restore: true
+    icon: mdi:counter
+    maximum: null
+    minimum: null

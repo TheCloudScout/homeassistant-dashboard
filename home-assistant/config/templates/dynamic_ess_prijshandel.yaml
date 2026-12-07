@@ -1,0 +1,88 @@
+# Dynamic ESS prijshandel: what does shifting energy in time with the home battery earn? (Built 7 Dec 2026 for Koos.)
+# Every 5 minutes: the grid bill of that step as it was, against the bill the same house with the same panels would
+# have had without the battery. The difference is added to sensor.dynamic_ess_prijshandel (EUR, running total since
+# Dynamic ESS went on, 6 Dec 2026 23:00). Charging costs money in its own step, discharging earns it back later, so
+# the total dips at night and climbs at the price peaks; conversion losses count against it by themselves.
+#   grid net       = P1 import - P1 export
+#   battery net    = AC into the Multis' chargers - AC out of their inverters (+ solar that went straight into the battery)
+#   without battery = grid net - battery net, at the same prices (import: buy price, export: sell price)
+# Previous counter values and the total come from the sensor itself (state + attributes), which HA restores after a
+# restart. The 'Dynamic ESS opbrengst prijshandel per maand' chart on Huis reads this sensor's monthly statistics.
+- trigger:
+    - trigger: time_pattern
+      minutes: /5
+  variables:
+    handel: >-
+      {%- set me = 'sensor.dynamic_ess_prijshandel' -%}
+      {%- set tarief = 'sensor.zonneplan_current_quarter_hourly_electricity_tariff' -%}
+      {#- Counters and result at the start: worked out from HA's 5-minute statistics with this same rule, from 6 Dec 2026
+          23:00 (Dynamic ESS switched on) until 2026-12-07 11:45. Only used the very first time. -#}
+      {%- set begin = {'totaal': 9.7605, 'tellers': {'imp': 59282.219, 'exp': 18715.056, 'laad': 77.99, 'ontlaad': 69.2, 'zon': 5.75}} -%}
+      {%- set ids = {
+        'imp': ['sensor.electricity_meter_energy_consumption_tarif_1', 'sensor.electricity_meter_energy_consumption_tarif_2'],
+        'exp': ['sensor.electricity_meter_energy_production_tarif_1', 'sensor.electricity_meter_energy_production_tarif_2'],
+        'laad': ['sensor.rs_48_6000_100_l1_ac_in_1_to_inverter', 'sensor.rs_48_6000_100_l2_ac_in_1_to_inverter', 'sensor.rs_48_6000_100_l3_ac_in_1_to_inverter', 'sensor.rs_48_6000_100_l1_ac_out_to_inverter', 'sensor.rs_48_6000_100_l2_ac_out_to_inverter', 'sensor.rs_48_6000_100_l3_ac_out_to_inverter'],
+        'ontlaad': ['sensor.rs_48_6000_100_l1_inverter_to_ac_in_1', 'sensor.rs_48_6000_100_l2_inverter_to_ac_in_1', 'sensor.rs_48_6000_100_l3_inverter_to_ac_in_1', 'sensor.rs_48_6000_100_l1_inverter_to_ac_out', 'sensor.rs_48_6000_100_l2_inverter_to_ac_out', 'sensor.rs_48_6000_100_l3_inverter_to_ac_out'],
+        'zon': ['sensor.rs_48_6000_100_l1_solar_to_battery', 'sensor.rs_48_6000_100_l2_solar_to_battery', 'sensor.rs_48_6000_100_l3_solar_to_battery']
+      } -%}
+      {%- set last = state_attr(me, 'tellers') -%}
+      {%- set last = last if last is mapping else begin.tellers -%}
+      {%- set totaal = states(me) | float(none) -%}
+      {%- set totaal = totaal if totaal is number else state_attr(me, 'totaal') -%}
+      {%- set totaal = totaal if totaal is number else begin.totaal -%}
+      {%- set ns = namespace(now={}, d={}, ok=true) -%}
+      {%- for key, group in ids.items() -%}
+        {%- set vals = group | map('states') | map('float', none) | list -%}
+        {%- if vals | select('none') | list | count > 0 -%}
+          {%- set ns.ok = false -%}
+        {%- else -%}
+          {%- set v = vals | sum -%}
+          {%- set old = last.get(key) -%}
+          {#- A counter that drops to near zero was reset: its new value is new energy. Any other dip only moves the baseline. -#}
+          {%- set dv = (v - old if v >= old else (v if v < old * 0.9 and v < 5 else 0)) if old is number else 0 -%}
+          {%- set ns.now = dict(ns.now, **{key: v | round(3)}) -%}
+          {%- set ns.d = dict(ns.d, **{key: dv}) -%}
+        {%- endif -%}
+      {%- endfor -%}
+      {#- The prices of the step that just ended (the quarter of 2.5 minutes ago). Export: the buy price while salderen
+          lasts (as sensor.stroomprijs_teruglevering), from 2027 the price without energy tax. -#}
+      {%- set t = now() - timedelta(seconds=150) -%}
+      {%- set pr = namespace(koop=none, kaal=none) -%}
+      {%- for i in state_attr(tarief, 'forecast') or [] -%}
+        {%- if as_datetime(i.start_date) <= t < as_datetime(i.end_date) -%}
+          {%- set pr.koop = i.price_tax_included.amount / 10000000 -%}
+          {%- set pr.kaal = i.price_tax_excluded.amount / 10000000 if i.price_tax_excluded is defined else none -%}
+        {%- endif -%}
+      {%- endfor -%}
+      {%- set koop = pr.koop if pr.koop is number else states(tarief) | float(none) -%}
+      {%- if now() < as_datetime('2027-01-01T00:00:00+01:00') -%}{%- set verkoop = koop -%}
+      {%- else -%}{%- set verkoop = pr.kaal if pr.kaal is number else states('sensor.stroomprijs_teruglevering') | float(none) -%}{%- endif -%}
+      {%- if ns.ok and koop is number and verkoop is number -%}
+        {%- set d = ns.d -%}
+        {%- set net = d.imp - d.exp -%}
+        {#- What the battery took from the house (+) or gave back (-), on the AC side; solar that went straight into the
+            battery would have been AC power without one (0.96 for the inverter). -#}
+        {%- set accu = d.laad - d.ontlaad + 0.96 * d.zon -%}
+        {%- set zonder = net - accu -%}
+        {%- set stap = zonder * (koop if zonder >= 0 else verkoop) - net * (koop if net >= 0 else verkoop) -%}
+        {{ {'totaal': (totaal + stap) | round(4), 'tellers': ns.now, 'stap': stap | round(4), 'accu_kwh': accu | round(3),
+            'koop': koop | round(5), 'verkoop': verkoop | round(5)} }}
+      {%- else -%}
+        {#- A meter or the price is missing: nothing is booked and no counter moves on, so the next complete step takes it all. -#}
+        {{ {'totaal': totaal, 'tellers': last, 'stap': 0, 'accu_kwh': 0, 'koop': koop, 'verkoop': verkoop} }}
+      {%- endif -%}
+  sensor:
+    - name: Dynamic ESS prijshandel
+      unique_id: dynamic_ess_prijshandel
+      icon: mdi:cash-plus
+      unit_of_measurement: EUR
+      device_class: monetary
+      state_class: total
+      state: "{{ handel.totaal }}"
+      attributes:
+        totaal: "{{ handel.totaal }}"
+        tellers: "{{ handel.tellers }}"
+        laatste_stap: "{{ handel.stap }}"
+        accu_kwh: "{{ handel.accu_kwh }}"
+        koopprijs: "{{ handel.koop }}"
+        verkoopprijs: "{{ handel.verkoop }}"

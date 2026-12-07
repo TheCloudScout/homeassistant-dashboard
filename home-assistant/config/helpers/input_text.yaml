@@ -1,0 +1,56 @@
+# UI helpers, in configuration.yaml format.
+input_text:
+  bewegingssensor_entree_nachtscene:
+    name: Bewegingssensor entree nachtscene
+    min: 0
+    max: 255
+    icon: mdi:weather-night
+    mode: text
+  bewegingssensor_entree_status:
+    name: Bewegingssensor entree status
+    min: 0
+    max: 255
+    icon: mdi:motion-sensor
+    mode: text
+  bewegingssensor_garage_nachtscene:
+    name: Bewegingssensor garage nachtscene
+    min: 0
+    max: 255
+    icon: mdi:weather-night
+    mode: text
+  bewegingssensor_garage_status:
+    name: Bewegingssensor garage status
+    min: 0
+    max: 255
+    icon: mdi:motion-sensor
+    mode: text
+  bewegingssensor_toilet_nachtscene:
+    name: Bewegingssensor toilet nachtscene
+    min: 0
+    max: 255
+    icon: mdi:weather-night
+    mode: text
+  bewegingssensor_toilet_status:
+    name: Bewegingssensor toilet status
+    min: 0
+    max: 255
+    icon: mdi:motion-sensor
+    mode: text
+  regenverwachting:
+    name: Regenverwachting
+    max: 255
+    icon: mdi:weather-rainy
+    min: 0
+    mode: text
+  zonwering_cube_status:
+    name: Zonwering Cube status
+    min: 0
+    max: 255
+    icon: mdi:text
+    mode: text
+  zonwering_screens_status:
+    name: Zonwering screens status
+    min: 0
+    max: 255
+    icon: mdi:text
+    mode: text

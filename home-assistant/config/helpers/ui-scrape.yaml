@@ -1,0 +1,17 @@
+# scrape helpers made in the UI (Settings > Devices & services > Helpers).
+- title: https://gpsgadget.buienradar.nl/data/raintext?lat=<LAT>&lon=<LON>
+  entities:
+  - sensor.buienradar_2_uur
+  options:
+    resource: https://gpsgadget.buienradar.nl/data/raintext?lat=<LAT>&lon=<LON>
+    method: GET
+    payload: null
+    auth:
+      authentication: null
+      username: null
+      password: null
+    additional:
+      headers: null
+      verify_ssl: true
+      timeout: 10.0
+      encoding: UTF-8

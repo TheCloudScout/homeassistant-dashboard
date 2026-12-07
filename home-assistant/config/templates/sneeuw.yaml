@@ -1,0 +1,194 @@
+# Sneeuw (built 1 Dec 2026). Loaded from configuration.yaml as `template sneeuw: !include templates/sneeuw.yaml`.
+#
+#   Open-Meteo ICON-D2 ensemble (rest_command.open_meteo_sneeuw_ensemble)  --> sensor.sneeuwkans (%)
+#   Buienradar radar for <TOWN> (sensor.buienradar_2_uur, Scrape)           --> sensor.neerslag_nu_radar (mm/h)
+#   Buienradar <WEATHER_STATION> measured temperature (fallback: ensemble median)   --> sensor.sneeuw_temperatuur (C)
+#   all three + input_number.sneeuw_max_temperatuur / sneeuw_min_kans       --> binary_sensor.sneeuwval
+#   sneeuwval + radar + temperature, every 5 min                             --> sensor.sneeuwdek_schatting (cm)
+#                                                                            --> binary_sensor.sneeuw_ligt
+
+# 1. Snow probability from the ensemble, every 15 minutes.
+#    kans = of all member-hours (now + 2 h) with precipitation >= 0.05 mm, the % where at least half falls as snow
+#    (Open-Meteo snowfall cm / 0.7 = mm water). If fewer than 3 member-hours have precipitation, fall back to
+#    the % of member-hours at or below 1 C ('koude', a proxy).
+- triggers:
+    - trigger: time_pattern
+      minutes: "/15"
+    - trigger: homeassistant
+      event: start
+    - trigger: event
+      event_type: event_template_reloaded
+  actions:
+    - action: rest_command.open_meteo_sneeuw_ensemble
+      response_variable: om
+      continue_on_error: true
+    - variables:
+        ens: >-
+          {%- if om is defined and om.status == 200 and om.content is mapping and 'hourly' in om.content -%}
+          {%- set h = om.content.hourly -%}
+          {%- set ns = namespace(n=0, nat=0, sneeuw=0, koud=0, runs=0, runs_sneeuw=0, temps=[]) -%}
+          {%- for k in h.keys() if k.startswith('precipitation') -%}
+            {%- set sk = k.replace('precipitation', 'snowfall') -%}
+            {%- set tk = k.replace('precipitation', 'temperature_2m') -%}
+            {%- set ns.runs = ns.runs + 1 -%}
+            {%- set run = namespace(sneeuw=false) -%}
+            {%- for i in range(h[k] | length) -%}
+              {%- set p = h[k][i] -%}
+              {%- set sn = h[sk][i] if sk in h else none -%}
+              {%- set t = h[tk][i] if tk in h else none -%}
+              {%- if p is number and t is number -%}
+                {%- set ns.n = ns.n + 1 -%}
+                {%- if t <= 1 -%}{%- set ns.koud = ns.koud + 1 -%}{%- endif -%}
+                {%- if p >= 0.05 -%}
+                  {%- set ns.nat = ns.nat + 1 -%}
+                  {%- if sn is number and sn / 0.7 >= 0.5 * p -%}
+                    {%- set ns.sneeuw = ns.sneeuw + 1 -%}
+                    {%- set run.sneeuw = true -%}
+                  {%- endif -%}
+                {%- endif -%}
+                {%- if i == 0 -%}{%- set ns.temps = ns.temps + [t] -%}{%- endif -%}
+              {%- endif -%}
+            {%- endfor -%}
+            {%- if run.sneeuw -%}{%- set ns.runs_sneeuw = ns.runs_sneeuw + 1 -%}{%- endif -%}
+          {%- endfor -%}
+          {%- if ns.n == 0 -%}{{ none }}
+          {%- else -%}
+            {%- set tt = ns.temps | sort -%}
+            {%- set tmed = tt[(tt | length) // 2] if tt | length > 0 else none -%}
+            {%- if ns.nat >= 3 -%}
+              {%- set kans = (100 * ns.sneeuw / ns.nat) | round(0) | int -%}{%- set bron = 'neerslag in model' -%}
+            {%- else -%}
+              {%- set kans = (100 * ns.koud / ns.n) | round(0) | int -%}{%- set bron = 'koude (geen neerslag in model)' -%}
+            {%- endif -%}
+            {{ {'kans': kans, 'bron': bron, 'runs': ns.runs,
+                'kans_sneeuw_komende_3_uur': ((100 * ns.runs_sneeuw / ns.runs) | round(0) | int) if ns.runs else 0,
+                'temperatuur_model': tmed, 'uren_met_neerslag': ns.nat, 'uren_totaal': ns.n,
+                'bijgewerkt': now().isoformat(timespec='seconds')} }}
+          {%- endif -%}
+          {%- else -%}{{ none }}{%- endif -%}
+  sensor:
+    - name: Sneeuwkans
+      unique_id: sneeuw_sneeuwkans
+      default_entity_id: sensor.sneeuwkans
+      unit_of_measurement: "%"
+      state_class: measurement
+      icon: mdi:snowflake-alert
+      state: >-
+        {%- if ens is mapping -%}{{ ens.kans }}
+        {%- elif this.state is number or this.state | is_number -%}{{ this.state }}
+        {%- else -%}{{ none }}{%- endif -%}
+      attributes:
+        bron: "{{ ens.bron if ens is mapping else this.attributes.get('bron') }}"
+        kans_sneeuw_komende_3_uur: "{{ ens.kans_sneeuw_komende_3_uur if ens is mapping else this.attributes.get('kans_sneeuw_komende_3_uur') }}"
+        temperatuur_model: "{{ ens.temperatuur_model if ens is mapping else this.attributes.get('temperatuur_model') }}"
+        uren_met_neerslag: "{{ ens.uren_met_neerslag if ens is mapping else this.attributes.get('uren_met_neerslag') }}"
+        uren_totaal: "{{ ens.uren_totaal if ens is mapping else this.attributes.get('uren_totaal') }}"
+        runs: "{{ ens.runs if ens is mapping else this.attributes.get('runs') }}"
+        bijgewerkt: "{{ ens.bijgewerkt if ens is mapping else this.attributes.get('bijgewerkt') }}"
+        laatste_poging_gelukt: "{{ ens is mapping }}"
+        model: ICON-D2 ensemble (Open-Meteo)
+
+# 2. Live inputs: radar precipitation for <TOWN> and the temperature to judge snow by.
+- sensor:
+    - name: Neerslag nu (radar)
+      unique_id: sneeuw_neerslag_nu_radar
+      default_entity_id: sensor.neerslag_nu_radar
+      unit_of_measurement: mm/h
+      device_class: precipitation_intensity
+      state_class: measurement
+      icon: mdi:weather-pouring
+      # raintext: 'HH:MM|v1,v2,...' in 5-minute slots, mm/h = 10^((v-109)/32). Pick the slot that covers now;
+      # unavailable when the data is older than 30 minutes.
+      availability: >-
+        {%- set s = states('sensor.buienradar_2_uur') -%}
+        {%- if '|' not in s -%}false{%- else -%}
+          {%- set t0 = today_at(s.split('|')[0]) -%}
+          {%- set d = (now() - t0).total_seconds() -%}
+          {%- set d = d - 86400 if d > 43200 else (d + 86400 if d < -43200 else d) -%}
+          {{ d < 1800 }}
+        {%- endif -%}
+      state: >-
+        {%- set s = states('sensor.buienradar_2_uur') -%}
+        {%- if '|' not in s -%}{{ none }}{%- else -%}
+        {%- set t0 = today_at(s.split('|')[0]) -%}
+        {%- set d = (now() - t0).total_seconds() -%}
+        {%- set d = d - 86400 if d > 43200 else (d + 86400 if d < -43200 else d) -%}
+        {%- set vals = s.split('|')[1].split(',') -%}
+        {%- set i = [[(d // 300) | int, 0] | max, (vals | length) - 1] | min -%}
+        {%- set v = vals[i] | int(0) -%}
+        {{ 0 if v == 0 else (10 ** ((v - 109) / 32)) | round(2) }}
+        {%- endif -%}
+
+    - name: Sneeuw temperatuur
+      unique_id: sneeuw_temperatuur
+      default_entity_id: sensor.sneeuw_temperatuur
+      unit_of_measurement: "°C"
+      device_class: temperature
+      state_class: measurement
+      state: >-
+        {%- set t = state_attr('weather.buienradar', 'temperature') -%}
+        {%- set m = state_attr('sensor.sneeuwkans', 'temperatuur_model') -%}
+        {%- if t is number -%}{{ t }}{%- elif m is number -%}{{ m }}{%- else -%}{{ none }}{%- endif -%}
+      attributes:
+        bron: >-
+          {{ 'Buienradar <WEATHER_STATION> (gemeten)' if state_attr('weather.buienradar', 'temperature') is number
+             else 'Open-Meteo ICON-D2 (model, <TOWN>)' }}
+        buienradar_<weather_station>: "{{ state_attr('weather.buienradar', 'temperature') }}"
+        open_meteo_<town>: "{{ state_attr('sensor.sneeuwkans', 'temperatuur_model') }}"
+
+# 3. Is it snowing now? Radar precipitation AND cold enough AND the ensemble says it falls as snow.
+- binary_sensor:
+    - name: Sneeuwval
+      unique_id: sneeuw_sneeuwval
+      default_entity_id: binary_sensor.sneeuwval
+      icon: mdi:weather-snowy-heavy
+      delay_off: "00:15:00"
+      state: >-
+        {{ states('sensor.neerslag_nu_radar') | float(0) > 0
+           and states('sensor.sneeuw_temperatuur') | float(99) < states('input_number.sneeuw_max_temperatuur') | float(0)
+           and states('sensor.sneeuwkans') | float(0) >= states('input_number.sneeuw_min_kans') | float(50) }}
+      attributes:
+        reden: >-
+          {%- set r = [] -%}
+          {%- set mmh = states('sensor.neerslag_nu_radar') -%}
+          {%- set t = states('sensor.sneeuw_temperatuur') | float(99) -%}
+          {%- set tmax = states('input_number.sneeuw_max_temperatuur') | float(0) -%}
+          {%- set k = states('sensor.sneeuwkans') | float(0) -%}
+          {%- set kmin = states('input_number.sneeuw_min_kans') | float(50) -%}
+          {%- if not mmh | is_number -%}{%- set r = r + ['radar niet beschikbaar'] -%}
+          {%- elif mmh | float == 0 -%}{%- set r = r + ['geen neerslag'] -%}{%- endif -%}
+          {%- if not states('sensor.sneeuw_temperatuur') | is_number -%}{%- set r = r + ['temperatuur onbekend'] -%}
+          {%- elif t >= tmax -%}{%- set r = r + ['te warm (%.1f °C)' | format(t)] -%}{%- endif -%}
+          {%- if not states('sensor.sneeuwkans') | is_number -%}{%- set r = r + ['sneeuwkans onbekend'] -%}
+          {%- elif k < kmin -%}{%- set r = r + ['sneeuwkans %d%%' | format(k | int)] -%}{%- endif -%}
+          {{ 'alle drie de voorwaarden kloppen' if r | length == 0 else r | join(', ') }}
+
+# 4. How much snow is lying (garden/roof), a simple estimate every 5 minutes.
+#    Adds radar precipitation while it snows (1 mm water = 1 cm fresh snow), melts 0.2 cm per degree above 0 per hour.
+- triggers:
+    - trigger: time_pattern
+      minutes: "/5"
+  sensor:
+    - name: Sneeuwdek (schatting)
+      unique_id: sneeuw_sneeuwdek_schatting
+      default_entity_id: sensor.sneeuwdek_schatting
+      unit_of_measurement: cm
+      state_class: measurement
+      icon: mdi:snowflake
+      state: >-
+        {%- set dek = this.state | float(0) -%}
+        {%- set t = states('sensor.sneeuw_temperatuur') | float(0) -%}
+        {%- set mmh = states('sensor.neerslag_nu_radar') | float(0) -%}
+        {%- set dt = 5 / 60 -%}
+        {%- if is_state('binary_sensor.sneeuwval', 'on') -%}{%- set dek = dek + mmh * dt -%}{%- endif -%}
+        {%- if t > 0 -%}{%- set dek = dek - 0.2 * t * dt -%}{%- endif -%}
+        {{ [dek, 0] | max | round(2) }}
+      attributes:
+        smeltfactor: "0.2 cm per °C per uur"
+
+- binary_sensor:
+    - name: Sneeuw ligt
+      unique_id: sneeuw_sneeuw_ligt
+      default_entity_id: binary_sensor.sneeuw_ligt
+      icon: mdi:snowflake-variant
+      state: "{{ states('sensor.sneeuwdek_schatting') | float(0) >= 0.5 }}"

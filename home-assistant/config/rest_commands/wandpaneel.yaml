@@ -1,0 +1,22 @@
+# Shelly Wall Display XL (wandpaneel, <WALL_PANEL_IP>): screen brightness over its JSON-RPC.
+# Lives on HA as /homeassistant/rest_commands/wandpaneel.yaml (loaded by !include_dir_merge_named).
+# HA's screen-on sometimes comes back at the light sensor value (19 lux = 19%), so HA sets the level itself.
+# Without `level`: 100 while the sun is above -4 degrees (from ~30 min before sunrise until ~30 min after
+# sunset), else 70. NOTE: setting a level while the screen is off switches it on.
+wandpaneel_helderheid:
+  url: http://<WALL_PANEL_IP>/rpc
+  method: POST
+  content_type: application/json
+  timeout: 5
+  payload: >-
+    {% set l = level | int(0) if level is defined else
+       (100 if state_attr('sun.sun', 'elevation') | float(0) > -4 else 70) %}
+    {"id": 1, "src": "homeassistant", "method": "Ui.SetConfig", "params": {"config": {"brightness":
+    {"auto": false, "level": {{ [[l, 1] | max, 100] | min }}, "min_level": 50,
+    "auto_off": {"enable": false, "by_lux": false, "timeout": 30}, "auto_dim": {"enable": false, "timeout": 0}}}}}
+
+# Read the display's UI settings (brightness.level is 0 while HA has the screen off). Use with response_variable.
+wandpaneel_ui_config:
+  url: http://<WALL_PANEL_IP>/rpc/Ui.GetConfig
+  method: GET
+  timeout: 5

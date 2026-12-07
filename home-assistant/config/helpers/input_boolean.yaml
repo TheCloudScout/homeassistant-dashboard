@@ -1,0 +1,62 @@
+# UI helpers, in configuration.yaml format.
+input_boolean:
+  huis_dev_auto_thuis:
+    name: Huis DEV auto thuis
+    icon: mdi:car-electric
+    initial: true
+  huis_dev_garage_doorsnede:
+    name: Huis DEV garage doorsnede
+    icon: mdi:garage-open
+    initial: true
+  huis_dev_laadkabel:
+    name: Huis DEV laadkabel
+    icon: mdi:ev-plug-type2
+    initial: false
+  huis_dev_perenbomen:
+    name: Huis DEV perenbomen
+    icon: mdi:pine-tree
+    initial: false
+  huis_dev_sinterklaas:
+    name: Huis DEV sinterklaas
+    icon: mdi:party-popper
+    initial: false
+  huis_dev_vlag:
+    name: Huis DEV vlag
+    icon: mdi:flag
+    initial: false
+  laat_op:
+    name: Laat op
+    icon: mdi:party-popper
+  perenbomen_rood_wit_blauw_test:
+    name: Perenbomen rood-wit-blauw
+    icon: mdi:string-lights
+  rookalarm_test:
+    name: Rookalarm test
+    icon: mdi:smoke-detector-variant-alert
+  ultraman_slim_laden:
+    name: Ultraman slim laden
+    icon: mdi:cash-clock
+  vlag_uit_test:
+    name: Vlag uit
+    icon: mdi:flag
+  wandpaneel_kiosk_pauze:
+    name: Wandpaneel kiosk pauze
+    icon: mdi:lock-open-variant
+  wandpaneel_scherm_uit:
+    name: Wandpaneel scherm uit
+    icon: mdi:monitor-off
+  zonwering_automatisch:
+    name: Zonwering automatisch (nieuw)
+    icon: mdi:robot
+  zonwering_cube_handen_af:
+    name: Zonwering Cube handen af
+    icon: mdi:hand-back-left
+  zonwering_cube_neer_door_automaat:
+    name: Zonwering Cube neer door automaat
+    icon: mdi:robot
+  zonwering_screens_handen_af:
+    name: Zonwering screens handen af
+    icon: mdi:hand-back-left
+  zonwering_screens_neer_door_automaat:
+    name: Zonwering screens neer door automaat
+    icon: mdi:robot

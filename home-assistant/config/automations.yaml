@@ -1,0 +1,1448 @@
+- id: '1667151812756'
+  alias: Afvalcontainer aan de straat - GFT
+  description: ''
+  triggers:
+  - at: '18:00:00'
+    trigger: time
+  conditions:
+  - condition: template
+    value_template: "{{ \n  now().date() + timedelta(days=1)\n  ==\n  strptime(\n
+      \   state_attr('sensor.avri_gft', 'Sort_date') | string,\n    '%Y%m%d'\n  ).date()\n}}"
+  actions:
+  - data:
+      group_name: Containers
+      scene_name: GFT
+    action: hue.hue_activate_scene
+  mode: single
+- id: '1667151840535'
+  alias: Afvalcontainer aan de straat - Papier
+  description: ''
+  triggers:
+  - at: '18:00:00'
+    trigger: time
+  conditions:
+  - condition: template
+    value_template: "{{ \n  now().date() + timedelta(days=1)\n  ==\n  strptime(\n
+      \   state_attr('sensor.avri_papier', 'Sort_date') | string,\n    '%Y%m%d'\n
+      \ ).date()\n}}"
+  actions:
+  - data:
+      group_name: Containers
+      scene_name: Papier
+    action: hue.hue_activate_scene
+  mode: single
+- id: '1667151862455'
+  alias: Afvalcontainer aan de straat - Plastic
+  description: ''
+  triggers:
+  - at: '18:00:00'
+    trigger: time
+  conditions:
+  - condition: template
+    value_template: "{{ \n  now().date() + timedelta(days=1)\n  ==\n  strptime(\n
+      \   state_attr('sensor.avri_pmd', 'Sort_date') | string,\n    '%Y%m%d'\n  ).date()\n}}"
+  actions:
+  - data:
+      group_name: Containers
+      scene_name: PMD
+    action: hue.hue_activate_scene
+  mode: single
+- id: '1667151928221'
+  alias: Buitenverlichting - zon onder
+  description: ''
+  triggers:
+  - platform: sun
+    event: sunset
+    offset: -00:30:00
+  conditions: []
+  actions:
+  - target:
+      entity_id: scene.achterzijde_standaard
+    action: scene.turn_on
+  - data:
+      group_name: Voorzijde
+      scene_name: Standaard
+    action: hue.hue_activate_scene
+  mode: single
+- id: '1667151983273'
+  alias: Buitenverlichting - zon op
+  description: ''
+  trigger:
+  - platform: sun
+    event: sunrise
+  condition: []
+  action:
+  - service: light.turn_off
+    target:
+      entity_id:
+      - light.achterzijde
+      - light.voorzijde
+  mode: single
+- id: '1667152173198'
+  alias: Schakelaar - begane grond standaard
+  description: ''
+  triggers:
+  - device_id: 571b8bf9c79cc72bb9c47bacf9596374
+    domain: hue
+    type: initial_press
+    subtype: 4
+    unique_id: 3181975f-0a65-4673-854f-99713c486301
+    trigger: device
+  - device_id: 571b8bf9c79cc72bb9c47bacf9596374
+    domain: hue
+    type: initial_press
+    subtype: 3
+    unique_id: 69dcbd6f-dafd-4d82-b0cf-013d71d6f099
+    trigger: device
+  conditions: []
+  actions:
+  - target:
+      entity_id: scene.ha_woonkamer_standaard
+    metadata: {}
+    action: scene.turn_on
+    data: {}
+  - type: turn_on
+    device_id: 1cab2aa01f4a19a35a90b79a47bd9246
+    entity_id: 2ce118639f0b65a9f197c30b2109947b
+    domain: light
+  mode: single
+- id: '1667152290551'
+  alias: Schakelaar - begane grond uit
+  description: ''
+  triggers:
+  - device_id: 571b8bf9c79cc72bb9c47bacf9596374
+    domain: hue
+    type: repeat
+    subtype: 3
+    unique_id: 69dcbd6f-dafd-4d82-b0cf-013d71d6f099
+    trigger: device
+  - device_id: 571b8bf9c79cc72bb9c47bacf9596374
+    domain: hue
+    type: repeat
+    subtype: 4
+    unique_id: 3181975f-0a65-4673-854f-99713c486301
+    trigger: device
+  conditions: []
+  actions:
+  - target:
+      entity_id: scene.ha_woonkamer_uit
+    metadata: {}
+    action: scene.turn_on
+    data: {}
+  - type: turn_off
+    device_id: 1cab2aa01f4a19a35a90b79a47bd9246
+    entity_id: 2ce118639f0b65a9f197c30b2109947b
+    domain: light
+  mode: single
+- id: '1667152870729'
+  alias: Tijd - robotmaaier herinnering
+  description: ''
+  trigger:
+  - platform: time
+    at: '10:15'
+  condition:
+  - condition: time
+    weekday:
+    - mon
+    - tue
+    - thu
+    - sat
+    - sun
+  action:
+  - service: tts.google_translate_say
+    data:
+      message: Controleer even het gazon. Benny gaat over een kwartier weer maaien.
+      language: nl
+      entity_id: media_player.google_home
+  - service: tts.google_translate_say
+    data:
+      language: nl
+      entity_id: media_player.nest_mini
+      message: Controleer even het gazon. Benny gaat over een kwartier weer maaien.
+  mode: single
+- id: '1667152948106'
+  alias: Tijd - Woonkamer uit
+  description: ''
+  triggers:
+  - platform: time
+    at: 01:10
+  conditions:
+  - condition: state
+    entity_id: input_boolean.laat_op
+    state: 'off'
+  actions:
+  - target:
+      entity_id: scene.ha_woonkamer_uit
+    metadata: {}
+    action: scene.turn_on
+  - type: turn_off
+    device_id: dca6a1309f573aded0d3b55478ebb172
+    entity_id: light.begane_grond
+    domain: light
+  mode: single
+- id: '1667153472892'
+  alias: Woonkamer - Film
+  description: ''
+  trigger: []
+  condition: []
+  action:
+  - service: scene.turn_on
+    target:
+      entity_id: scene.ha_woonkamer_film
+    metadata: {}
+  - service: hue.hue_activate_scene
+    data:
+      group_name: Begane grond
+      scene_name: Film
+  mode: single
+- id: '1667153743227'
+  alias: Zon onder - Woonkamer - Standaard
+  description: ''
+  triggers:
+  - event: sunset
+    offset: -01:00:00
+    trigger: sun
+  conditions: []
+  actions:
+  - target:
+      entity_id: scene.ha_woonkamer_standaard
+    metadata: {}
+    action: scene.turn_on
+  - data:
+      group_name: Begane grond
+      scene_name: Standard
+    action: hue.hue_activate_scene
+  - type: turn_on
+    device_id: 1cab2aa01f4a19a35a90b79a47bd9246
+    entity_id: 2ce118639f0b65a9f197c30b2109947b
+    domain: light
+  mode: single
+- id: '1667153864280'
+  alias: Woonkamer - helder
+  description: ''
+  trigger: []
+  condition: []
+  action:
+  - service: scene.turn_on
+    target:
+      entity_id: scene.ha_woonkamer_helder
+    metadata: {}
+  - service: hue.hue_activate_scene
+    data:
+      group_name: Begane grond
+      scene_name: Concentreren
+  mode: single
+- id: '1667153936488'
+  alias: Zon (PV) - sluit screens
+  description: ''
+  triggers:
+  - minutes: /10
+    trigger: time_pattern
+  conditions:
+  - condition: and
+    conditions:
+    - condition: and
+      conditions:
+      - condition: time
+        after: '15:00:00'
+      alias: Time after 15:00 am (sun at west side)
+    - condition: numeric_state
+      entity_id: climate.woonkamer
+      attribute: current_temperature
+      above: 20
+    - condition: numeric_state
+      entity_id: sensor.inverter_goodwe_power
+      above: 1000
+      attribute: outputpower
+    - condition: numeric_state
+      entity_id: weather.forecast_home
+      attribute: temperature
+      above: 18
+  - condition: or
+    conditions:
+    - condition: numeric_state
+      entity_id: cover.links
+      attribute: current_position
+      above: 99
+    - condition: numeric_state
+      entity_id: cover.rechts
+      attribute: current_position
+      above: 99
+  actions:
+  - data: {}
+    action: script.sluit_screens
+  mode: restart
+- id: '1667154036457'
+  alias: Zon (PV) - open screen en zonwering
+  description: ''
+  triggers:
+  - event: sunset
+    offset: -01:30:00
+    trigger: sun
+  conditions: []
+  actions:
+  - data: {}
+    action: script.open_zonwering
+  mode: single
+- id: '1687787455334'
+  alias: Zon (PV) - sluit zonwering Cube
+  description: ''
+  triggers:
+  - minutes: /10
+    trigger: time_pattern
+  conditions:
+  - condition: and
+    conditions:
+    - alias: Time after 08:00 am (sun at south side)
+      condition: and
+      conditions:
+      - condition: time
+        after: 08:00:00
+    - condition: numeric_state
+      entity_id: climate.woonkamer
+      attribute: current_temperature
+      above: 20
+    - condition: numeric_state
+      entity_id: sensor.inverter_goodwe_power
+      above: 2000
+      attribute: outputpower
+    - condition: numeric_state
+      entity_id: cover.cube
+      attribute: current_position
+      below: 1
+    - condition: numeric_state
+      entity_id: weather.forecast_home
+      above: 18
+      attribute: temperature
+  actions:
+  - data: {}
+    action: script.sluit_zonwering
+  mode: restart
+- id: '1689084030466'
+  alias: Webcam - Turn on Key Light
+  description: ''
+  triggers:
+  - entity_id:
+    - binary_sensor.kooss_macbook_pro_camera_in_use
+    from:
+    - 'off'
+    to:
+    - 'on'
+    trigger: state
+  conditions: []
+  actions:
+  - type: turn_on
+    device_id: 1df4e2e3394d36ff5782b4c463376245
+    entity_id: light.elgato_key_light_air_6d92
+    domain: light
+  - action: hue.activate_scene
+    data: {}
+    target:
+      entity_id: scene.studeerkamer_livestream
+  - action: light.turn_on
+    metadata: {}
+    data:
+      profile: Sentinel breathe
+    target:
+      device_id: 6062b9bdb313cb03d3ac540295faf074
+  mode: single
+- id: '1689084057885'
+  alias: Webcam - Turn off Key Light
+  description: ''
+  triggers:
+  - entity_id:
+    - binary_sensor.kooss_macbook_pro_camera_in_use
+    from:
+    - 'on'
+    to:
+    - 'off'
+    trigger: state
+  conditions: []
+  actions:
+  - type: turn_off
+    device_id: 1df4e2e3394d36ff5782b4c463376245
+    entity_id: light.elgato_key_light_air_6d92
+    domain: light
+  - action: hue.activate_scene
+    metadata: {}
+    data: {}
+    target:
+      entity_id: scene.studeerkamer_livestream_zonder_plafond
+  - action: light.turn_off
+    metadata: {}
+    data: {}
+    target:
+      device_id: 6062b9bdb313cb03d3ac540295faf074
+  mode: single
+- id: '1713730270251'
+  alias: Zon (PV) - Notify < 50Wh
+  description: ''
+  trigger:
+  - platform: numeric_state
+    entity_id:
+    - sensor.inverter_goodwe
+    for:
+      hours: 0
+      minutes: 30
+      seconds: 0
+    below: 50
+    attribute: outputpower
+  condition: []
+  action:
+  - service: notify.ALL_IPHONES
+    data:
+      message: "Zonnepanelen☀️ < 50 Wh⚡️ in het afgelopen uur. Overdag? Controleer
+        dan meterkast! \U0001F39A️"
+      title: "Good night? \U0001F319"
+  mode: single
+- id: '1714130126800'
+  alias: Zon (PV) - Notify > 50Wh
+  description: ''
+  trigger:
+  - platform: numeric_state
+    entity_id:
+    - sensor.inverter_goodwe
+    for:
+      hours: 0
+      minutes: 30
+      seconds: 0
+    above: 50
+    attribute: outputpower
+  condition: []
+  action:
+  - service: notify.ALL_IPHONES
+    data:
+      message: "Zonnepanelen☀️ > 50 Wh⚡️ in het afgelopen uur \U0001F60E"
+      title: Rise and shine!
+  mode: single
+- id: '1714689089629'
+  alias: Zon (PV) - Notify < 50Wh - 10h
+  description: ''
+  trigger:
+  - platform: numeric_state
+    entity_id:
+    - sensor.inverter_goodwe
+    for:
+      hours: 10
+      minutes: 0
+      seconds: 0
+    below: 50
+    attribute: outputpower
+  condition: []
+  action:
+  - service: notify.ALL_IPHONES
+    data:
+      message: "Zonnepanelen☀️ < 50 Wh⚡️ in het afgelopen 10 uur! Controleer meterkast!
+        \U0001F39A️"
+      title: Geen stroom! ⚠️
+  mode: single
+- id: '1779777906708'
+  alias: Studeerkamer - Smart Lights On
+  description: ''
+  triggers:
+  - trigger: state
+    entity_id:
+    - light.hue_color_lamp_1
+    to:
+    - 'on'
+  conditions: []
+  actions:
+  - action: light.turn_on
+    metadata: {}
+    target:
+      device_id:
+      - 3403464527660fe54d67a79433ae0de5
+      - 95464092d463d11aa449d2172701ffbb
+    data: {}
+  mode: single
+- id: '1779777955093'
+  alias: Studeerkamer - Smart Lights Off
+  description: ''
+  triggers:
+  - trigger: state
+    entity_id:
+    - light.hue_color_lamp_1
+    to:
+    - 'off'
+  conditions: []
+  actions:
+  - action: light.turn_off
+    metadata: {}
+    target:
+      device_id:
+      - 95464092d463d11aa449d2172701ffbb
+      - 3403464527660fe54d67a79433ae0de5
+    data: {}
+  mode: single
+- id: studeerkamer_infrarood_uit
+  alias: Studeerkamer infrarood uit
+  description: Zet de infraroodverwarming in de studeerkamer uit als het licht uitgaat
+    (of 2 minuten onbereikbaar is), om 16:00 en om 23:00, of als Koos van huis vertrekt.
+    Vervangt de oude Tuya-automatisering.
+  triggers:
+  - trigger: state
+    entity_id: light.hue_color_lamp_1
+    to: 'off'
+  - trigger: state
+    entity_id: light.hue_color_lamp_1
+    to: unavailable
+    for: 00:02:00
+  - trigger: time
+    at: '16:00:00'
+  - trigger: time
+    at: '23:00:00'
+  - trigger: state
+    entity_id: person.koos_goossens
+    from: home
+  conditions:
+  - condition: not
+    conditions:
+    - condition: state
+      entity_id: climate.studeerkamer_carbon_infrared_heater
+      state: 'off'
+  actions:
+  - action: climate.turn_off
+    target:
+      entity_id: climate.studeerkamer_carbon_infrared_heater
+  mode: single
+- id: wandpaneel_fysieke_knoppen
+  alias: 'Wandpaneel: fysieke knoppen'
+  description: De vier knoppen van de Shelly Wall Display XL (device Wandpaneel),
+    staand gemonteerd met de knoppen onder het scherm. Knop 1 t/m 4 = van links naar
+    rechts = shelly.click kanaal 5, 4, 3, 2 = event.wandpaneel_knop_1 t/m 4 (Shelly
+    input 4, 3, 2, 1). Volgorde getest op 1 dec 2026 met een teltest. Wat elke knop
+    doet staat in script.wandpaneel_knop_1 t/m 4. De eigen knopacties van het display
+    (volume, relais) staan uit.
+  triggers:
+  - trigger: event
+    event_type: shelly.click
+    event_data:
+      channel: 5
+      click_type: single_push
+    id: knop_1
+  - trigger: event
+    event_type: shelly.click
+    event_data:
+      channel: 4
+      click_type: single_push
+    id: knop_2
+  - trigger: event
+    event_type: shelly.click
+    event_data:
+      channel: 3
+      click_type: single_push
+    id: knop_3
+  - trigger: event
+    event_type: shelly.click
+    event_data:
+      channel: 2
+      click_type: single_push
+    id: knop_4
+  conditions:
+  - condition: template
+    value_template: '{{ ''wall display'' in (device_attr(trigger.event.data.device_id,
+      ''model'') or '''') | lower or ''walldisplay'' in (trigger.event.data.device
+      or '''') | lower }}'
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id:
+        - knop_1
+      sequence:
+      - action: script.wandpaneel_knop_1
+    - conditions:
+      - condition: trigger
+        id:
+        - knop_2
+      sequence:
+      - action: script.wandpaneel_knop_2
+    - conditions:
+      - condition: trigger
+        id:
+        - knop_3
+      sequence:
+      - action: script.wandpaneel_knop_3
+    - conditions:
+      - condition: trigger
+        id:
+        - knop_4
+      sequence:
+      - action: script.wandpaneel_knop_4
+  mode: queued
+- id: regenverwachting_bijwerken
+  alias: Regenverwachting bijwerken
+  description: 'Vat de regenverwachting samen in input_text.regenverwachting voor
+    de begroeting op Thuis en het Wandpaneel. Komende 2 uur: Buienradar per 5 minuten
+    (sensor.buienradar_2_uur, Scrape-integratie, ''tijd|24 waarden 0-255''; 77 = 0,1
+    mm/u, 109 = 1 mm/u, 128 = 4 mm/u). Daarna tot 24 uur: Met.no per uur (weather.forecast_home).
+    Zonder Buienradar valt hij terug op alleen Met.no.'
+  triggers:
+  - trigger: time_pattern
+    minutes: /5
+  - trigger: homeassistant
+    event: start
+  - trigger: state
+    entity_id: weather.forecast_home
+  conditions: []
+  actions:
+  - action: homeassistant.update_entity
+    target:
+      entity_id: sensor.buienradar_2_uur
+    continue_on_error: true
+  - action: weather.get_forecasts
+    target:
+      entity_id: weather.forecast_home
+    data:
+      type: hourly
+    response_variable: fc
+    continue_on_error: true
+  - action: input_text.set_value
+    target:
+      entity_id: input_text.regenverwachting
+    data:
+      value: "{#- Buienradar 2 hours (5 min steps) first, Met.no hourly for the rest
+        of the 24 hours -#}\n{%- set br = br_override if br_override is defined else
+        states('sensor.buienradar_2_uur') -%}\n{%- set f = (fc['weather.forecast_home'].forecast
+        if fc is defined and fc['weather.forecast_home'] is defined else [])[:24]
+        -%}\n{%- set cur = now_state if now_state is defined else states('weather.forecast_home')
+        -%}\n{%- set wet = ['rainy', 'pouring', 'lightning-rainy', 'snowy-rainy',
+        'snowy', 'hail'] -%}\n{#- intensity 0-255, mm/h = 10^((v - 109) / 32): 77
+        = 0.1 mm/h, 109 = 1 mm/h, 128 = 4 mm/h -#}\n{%- set radar = namespace(ok=false,
+        t0=none, vals=[], start=none, end=none, max=0) -%}\n{%- if br is string and
+        br.count('|') == 1 and br.split('|')[1] | length > 0 -%}\n  {%- set t0 = today_at(br.split('|')[0])
+        -%}\n  {%- if t0 - now() > timedelta(hours=12) -%}{%- set t0 = t0 - timedelta(days=1)
+        -%}{%- endif -%}\n  {%- set radar.ok = true -%}{%- set radar.t0 = t0 -%}\n
+        \ {%- set radar.vals = br.split('|')[1].split(',') | map('int', 0) | list
+        -%}\n  {%- for v in radar.vals -%}\n    {%- if v >= 77 and radar.end is none
+        -%}\n      {%- if radar.start is none -%}{%- set radar.start = loop.index0
+        -%}{%- endif -%}\n      {%- set radar.max = [radar.max, v] | max -%}\n    {%-
+        elif v < 77 and radar.start is not none and radar.end is none -%}\n      {%-
+        set radar.end = loop.index0 -%}\n    {%- endif -%}\n  {%- endfor -%}\n{%-
+        endif -%}\n{%- macro hm(i) -%}{{ (radar.t0 + timedelta(minutes=5 * i)).strftime('%H:%M')
+        }}{%- endmacro -%}\n{%- macro when(dt) -%}\n  {%- set d = as_local(as_datetime(dt))
+        -%}\n  {{- ('morgen ' if d.date() != now().date() else '') ~ d.strftime('%H:%M')
+        -}}\n{%- endmacro -%}\n{%- if radar.ok and radar.start is not none -%}\n  {%-
+        set kind = 'Lichte regen' if radar.max < 109 else 'Flinke regen' if radar.max
+        >= 128 else 'Regen' -%}\n  {%- if radar.start == 0 -%}\n    {{- 'Droog vanaf
+        ' ~ hm(radar.end) if radar.end is not none else 'Nog minstens 2 uur ' ~ kind
+        | lower -}}\n  {%- else -%}\n    {{- kind ~ (' van ' ~ hm(radar.start) ~ '
+        tot ' ~ hm(radar.end) if radar.end is not none else ' vanaf ' ~ hm(radar.start))
+        -}}\n  {%- endif -%}\n{%- else -%}\n  {#- radar dry (or unavailable): Met.no,
+        skipping the hours the radar already covers -#}\n  {%- set horizon = radar.t0
+        + timedelta(minutes=5 * (radar.vals | count)) if radar.ok else now() -%}\n
+        \ {%- set ns = namespace(start=none, end=none, dry=none, max=0, snow=false)
+        -%}\n  {%- for h in f if as_datetime(h.datetime) + timedelta(hours=1) > horizon
+        -%}\n    {%- set p = h.precipitation | float(0) -%}\n    {%- set is_wet =
+        p >= 0.2 or h.condition in wet -%}\n    {%- if not is_wet and ns.dry is none
+        -%}{%- set ns.dry = h.datetime -%}{%- endif -%}\n    {%- if is_wet and ns.end
+        is none -%}\n      {%- if ns.start is none -%}{%- set ns.start = h.datetime
+        -%}{%- set ns.snow = h.condition in ['snowy', 'snowy-rainy'] -%}{%- endif
+        -%}\n      {%- set ns.max = [ns.max, p] | max -%}\n    {%- elif not is_wet
+        and ns.start is not none and ns.end is none -%}\n      {%- set ns.end = h.datetime
+        -%}\n    {%- endif -%}\n  {%- endfor -%}\n  {%- if f | count == 0 -%}\n    {{-
+        'Komende 2 uur droog' if radar.ok else '' -}}\n  {%- elif not radar.ok and
+        cur in wet -%}\n    {{- 'Droog vanaf ' ~ when(ns.dry) if ns.dry else 'Blijft
+        de komende 24 uur nat' -}}\n  {%- elif ns.start is none -%}\n    Komende 24
+        uur droog\n  {%- else -%}\n    {%- set kind = 'Sneeuw' if ns.snow else 'Lichte
+        regen' if ns.max < 1 else 'Flinke regen' if ns.max >= 4 else 'Regen' -%}\n
+        \   {%- if ns.end -%}\n      {%- set s = as_local(as_datetime(ns.start)) -%}{%-
+        set e = as_local(as_datetime(ns.end)) -%}\n      {{- kind ~ (' morgen' if
+        s.date() != now().date() else '') ~ ' van ' ~ s.strftime('%H:%M') ~ ' tot
+        ' ~ ('morgen ' if e.date() != s.date() else '') ~ e.strftime('%H:%M') -}}\n
+        \   {%- else -%}\n      {{- kind ~ ' vanaf ' ~ when(ns.start) -}}\n    {%-
+        endif -%}\n  {%- endif -%}\n{%- endif -%}\n"
+  mode: single
+  max_exceeded: silent
+- id: wandpaneel_kiosk_weer_aan
+  alias: 'Wandpaneel: kiosk weer aan'
+  description: Zet de kiosk-modus op het Wandpaneel 15 minuten nadat hij via het slotje
+    is uitgezet weer aan (en na een herstart). Kiosk Mode leest input_boolean.wandpaneel_kiosk_pauze
+    in de dashboardconfig.
+  triggers:
+  - trigger: state
+    entity_id: input_boolean.wandpaneel_kiosk_pauze
+    to: 'on'
+    for:
+      minutes: 15
+  - trigger: homeassistant
+    event: start
+  conditions:
+  - condition: state
+    entity_id: input_boolean.wandpaneel_kiosk_pauze
+    state: 'on'
+  actions:
+  - action: input_boolean.turn_off
+    target:
+      entity_id: input_boolean.wandpaneel_kiosk_pauze
+  mode: single
+- id: muziek_spotify_volume_100
+  alias: 'Muziek: Spotify-volume altijd 100%'
+  description: Houdt de Spotify Connect-volume van de Chromecast Audio 'Onkyo' op
+    100%, zodat harder en zachter alleen via de Onkyo-receiver gaat. Wacht 2 seconden
+    na de laatste wijziging (schuiven in de Spotify-app).
+  triggers:
+  - trigger: state
+    entity_id: media_player.onkyo
+    attribute: volume_level
+  - trigger: state
+    entity_id: media_player.onkyo
+    to: playing
+  conditions:
+  - condition: template
+    value_template: '{{ states(''media_player.onkyo'') in [''playing'', ''paused'',
+      ''buffering'', ''idle''] and (state_attr(''media_player.onkyo'', ''volume_level'')
+      | float(1)) < 0.99 }}'
+  actions:
+  - delay:
+      seconds: 2
+  - action: media_player.volume_set
+    target:
+      entity_id: media_player.onkyo
+    data:
+      volume_level: 1
+  mode: restart
+- id: rookmelder_garage_iphone
+  alias: 'Rookmelder garage: melding naar iPhones'
+  description: 'Rook in de garage: kritieke melding naar Koos en Partner via script.rookmelder_garage_melding,
+    elke minuut opnieuw tot de rookmelder weer ''geen rook'' meldt (ook als hij offline
+    raakt blijft hij melden). Daarna ''geen rook meer''. Pakt een lopend alarm weer
+    op na een herstart.'
+  triggers:
+  - trigger: state
+    entity_id: binary_sensor.frient_a_s_smszb_120
+    to: 'on'
+    id: rook
+  - trigger: homeassistant
+    event: start
+    id: start
+  conditions:
+  - condition: state
+    entity_id: binary_sensor.frient_a_s_smszb_120
+    state: 'on'
+  actions:
+  - variables:
+      sinds: '{{ now().strftime(''%H:%M'') }}'
+  - repeat:
+      while:
+      - condition: template
+        value_template: '{{ not is_state(''binary_sensor.frient_a_s_smszb_120'', ''off'')
+          }}'
+      sequence:
+      - action: script.rookmelder_garage_melding
+        data:
+          test: false
+          sinds: '{{ sinds }}'
+          nummer: '{{ repeat.index }}'
+      - wait_for_trigger:
+        - trigger: state
+          entity_id: binary_sensor.frient_a_s_smszb_120
+          to: 'off'
+        timeout:
+          minutes: 1
+        continue_on_timeout: true
+  - parallel:
+    - action: notify.mobile_app_koos_iphone
+      data:
+        title: 'Garage: geen rook meer'
+        message: De rookmelder in de garage meldt sinds {{ now().strftime('%H:%M')
+          }} geen rook meer.
+        data:
+          tag: rookmelder-garage
+          group: rookmelder
+      continue_on_error: true
+    - action: notify.mobile_app_partner_s_iphone_17_pro_max
+      data:
+        title: 'Garage: geen rook meer'
+        message: De rookmelder in de garage meldt sinds {{ now().strftime('%H:%M')
+          }} geen rook meer.
+        data:
+          tag: rookmelder-garage
+          group: rookmelder
+      continue_on_error: true
+  mode: queued
+- id: ultraman_slim_laden
+  alias: 'Ultraman: slim laden (goedkoopste uren)'
+  description: 'Zet het laadschema van de Tesla (Charge schedule, id 1795988090, alle
+    dagen, locatie thuis) op het goedkoopste aaneengesloten blok (Zonneplan-prijzen)
+    dat lang genoeg is om tot de laadlimiet te komen, venster tot 07:00 (sensor.ultraman_laadstart).
+    Plant om 15:00 (nieuwe prijzen) als de auto thuis is en wakker of aangesloten
+    (een slapende, losgekoppelde auto niet wekken: wekken kost 20 Teslemetry-credits,
+    een commando 1; aansluiten plant toch opnieuw), bij thuiskomst, bij aansluiten
+    thuis en als de laadlimiet verandert. Alleen een commando als de tijd verandert,
+    nooit tijdens het laden. Het schema geldt alleen thuis: bij een publieke lader
+    of Supercharger laadt de auto gewoon direct. Slim laden uit = schema uit, dus
+    direct laden.'
+  triggers:
+  - trigger: time
+    at: '15:00:00'
+    id: prijzen
+  - trigger: state
+    entity_id: binary_sensor.ultraman_located_at_home
+    from: 'off'
+    to: 'on'
+    for:
+      minutes: 5
+    id: plan
+  - trigger: state
+    entity_id: binary_sensor.ultraman_charge_cable
+    to: 'on'
+    for:
+      minutes: 2
+    id: plan
+    from: 'off'
+  - trigger: state
+    entity_id: number.ultraman_charge_limit
+    for:
+      minutes: 2
+    id: plan
+    not_from:
+    - unavailable
+    - unknown
+    not_to:
+    - unavailable
+    - unknown
+  - trigger: state
+    entity_id: input_boolean.ultraman_slim_laden
+    to: 'on'
+    id: plan
+  - trigger: state
+    entity_id: input_boolean.ultraman_slim_laden
+    from: 'on'
+    to: 'off'
+    id: uit
+  conditions: []
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: uit
+      sequence:
+      - action: teslemetry.add_charge_schedule
+        data:
+          device_id: c365db2c9571cc702b55de38883dca6a
+          id: '{{ schema_id }}'
+          days_of_week: '{{ dagen }}'
+          enable: false
+          start_time: 01:00:00
+          end_time: 07:00:00
+          one_time: false
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.ultraman_laadstart_ingesteld
+        data:
+          timestamp: 0
+    - conditions:
+      - condition: trigger
+        id:
+        - plan
+        - prijzen
+      - condition: state
+        entity_id: input_boolean.ultraman_slim_laden
+        state: 'on'
+      - condition: state
+        entity_id: binary_sensor.ultraman_located_at_home
+        state: 'on'
+      - condition: template
+        value_template: '{{ trigger.id != ''prijzen'' or is_state(''binary_sensor.ultraman_status'',
+          ''on'') or is_state(''binary_sensor.ultraman_charge_cable'', ''on'') }}'
+      - condition: template
+        value_template: '{{ as_datetime(states(''sensor.ultraman_laadstart'')) is
+          not none }}'
+      - condition: template
+        value_template: '{{ states(''sensor.ultraman_charging'') not in [''charging'',
+          ''starting'', ''complete''] }}'
+      - condition: template
+        value_template: '{{ (as_timestamp(states(''sensor.ultraman_laadstart'')) -
+          (state_attr(''input_datetime.ultraman_laadstart_ingesteld'', ''timestamp'')
+          or 0)) | abs > 60 }}'
+      sequence:
+      - action: teslemetry.add_charge_schedule
+        data:
+          device_id: c365db2c9571cc702b55de38883dca6a
+          id: '{{ schema_id }}'
+          days_of_week: '{{ dagen }}'
+          enable: true
+          start_time: '{{ as_local(as_datetime(states(''sensor.ultraman_laadstart''))).strftime(''%H:%M:00'')
+            }}'
+          end_time: 07:00:00
+          one_time: false
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.ultraman_laadstart_ingesteld
+        data:
+          timestamp: '{{ as_timestamp(states(''sensor.ultraman_laadstart'')) }}'
+  variables:
+    schema_id: 1795988090
+    dagen:
+    - monday
+    - tuesday
+    - wednesday
+    - thursday
+    - friday
+    - saturday
+    - sunday
+  mode: queued
+- id: zonwering_verwachte_max
+  alias: 'Zonwering: verwachte max bijwerken'
+  description: Zet de verwachte maximumtemperatuur van vandaag (Met.no) in een helper
+    voor de zonwering. Met.no telt alleen de resterende uren, dus de hoogste waarde
+    van vandaag blijft staan.
+  triggers:
+  - trigger: time_pattern
+    minutes: 7
+  - trigger: homeassistant
+    event: start
+  conditions: []
+  actions:
+  - action: weather.get_forecasts
+    target:
+      entity_id: weather.forecast_home
+    data:
+      type: daily
+    response_variable: fc
+  - variables:
+      eerste: '{{ fc[''weather.forecast_home''].forecast[0] }}'
+  - condition: template
+    value_template: '{{ as_local(as_datetime(eerste.datetime)).date() == now().date()
+      }}'
+  - action: input_number.set_value
+    target:
+      entity_id: input_number.zonwering_verwachte_max_vandaag
+    data:
+      value: '{%- set nieuw = eerste.temperature | float(none) -%}
+
+        {%- set huidig = states(''input_number.zonwering_verwachte_max_vandaag'')
+        | float(none) -%}
+
+        {%- set vandaag = states(''input_datetime.zonwering_verwachte_max_datum'')
+        == (now().date() | string) -%}
+
+        {{ ([nieuw, huidig] | max) if (vandaag and huidig is not none) else nieuw
+        }}'
+  - action: input_datetime.set_datetime
+    target:
+      entity_id: input_datetime.zonwering_verwachte_max_datum
+    data:
+      date: '{{ now().date() }}'
+  mode: single
+- id: zonwering_beslissen
+  alias: 'Zonwering: beslissen'
+  description: Laat de zonwering elke 5 minuten en bij elke verandering opnieuw beslissen
+    (screens, dan Cube).
+  triggers:
+  - trigger: time_pattern
+    minutes: /5
+  - trigger: state
+    to:
+    entity_id:
+    - binary_sensor.zon_op_screens
+    - binary_sensor.zon_op_cube
+    - binary_sensor.zonwering_screens_gewenst
+    - binary_sensor.zonwering_cube_gewenst
+    - input_boolean.zonwering_screens_handen_af
+    - input_boolean.zonwering_cube_handen_af
+  conditions: []
+  actions:
+  - action: script.zonwering_evalueren
+    data:
+      cover: screens
+  - action: script.zonwering_evalueren
+    data:
+      cover: cube
+  mode: queued
+  max: 10
+- id: zonwering_handmatig_bewogen
+  alias: 'Zonwering: handmatig bewogen'
+  description: Als iemand een cover beweegt die de zonwering zelf neerliet, laat de
+    automaat hem los tot morgen. Bewegingen door de automaat zelf (live) of de oude
+    automaties tellen niet.
+  triggers:
+  - trigger: state
+    entity_id:
+    - cover.links
+    - cover.rechts
+    - cover.cube
+    attribute: current_position
+  conditions:
+  - condition: template
+    value_template: '{{ trigger.from_state is not none and trigger.to_state is not
+      none and trigger.from_state.state not in [''unavailable'', ''unknown''] and
+      trigger.to_state.state not in [''unavailable'', ''unknown''] and trigger.from_state.attributes.get(''current_position'')
+      is not none and trigger.to_state.attributes.get(''current_position'') is not
+      none }}'
+  actions:
+  - variables:
+      cover: '{{ ''cube'' if trigger.entity_id == ''cover.cube'' else ''screens''
+        }}'
+  - variables:
+      oordeel: '{%- set live = is_state(''input_boolean.zonwering_automatisch'', ''on'')
+        -%}
+
+        {%- set ts = state_attr(''input_datetime.zonwering_'' ~ cover ~ ''_laatste_beweging'',
+        ''timestamp'') -%}
+
+        {%- set sinds_eigen = ((now().timestamp() - ts) / 60) if ts is not none else
+        9999 -%}
+
+        {%- set oud = [''automation.zon_pv_screens_dicht'', ''automation.zon_pv_screens_open'',
+        ''automation.zon_zonwering_cube''] | map(''state_attr'', ''last_triggered'')
+        | reject(''none'') | map(''as_timestamp'') | list -%}
+
+        {%- set sinds_oud = ((now().timestamp() - (oud | max)) / 60) if oud else 9999
+        -%}
+
+        {%- set flag = is_state(''input_boolean.zonwering_'' ~ cover ~ ''_neer_door_automaat'',
+        ''on'') -%}
+
+        {%- set fs = trigger.from_state if (trigger is defined and trigger.from_state
+        is defined and trigger.from_state) else none -%}
+
+        {%- set tst = trigger.to_state if (trigger is defined and trigger.to_state
+        is defined and trigger.to_state) else none -%}
+
+        {%- set p0 = fs.attributes.get(''current_position'') if fs is not none else
+        none -%}
+
+        {%- set p1 = tst.attributes.get(''current_position'') if tst is not none else
+        none -%}
+
+        {%- if p0 is none or p1 is none or p0 == p1 -%}{%- set richting = ''geen''
+        -%}
+
+        {%- elif (p1 < p0) == (cover == ''screens'') -%}{%- set richting = ''schaduw''
+        -%}
+
+        {%- else -%}{%- set richting = ''vrij'' -%}
+
+        {%- endif -%}
+
+        {%- set eigen = live and sinds_eigen < 3 and richting == (''schaduw'' if flag
+        else ''vrij'') -%}
+
+        {%- set persoon = not (eigen or sinds_oud < 3) -%}
+
+        {{ {''persoon'': persoon, ''loslaten'': persoon and flag} }}'
+  - condition: template
+    value_template: '{{ oordeel.loslaten }}'
+  - action: input_boolean.turn_off
+    target:
+      entity_id: input_boolean.zonwering_{{ cover }}_neer_door_automaat
+  - action: input_boolean.turn_on
+    target:
+      entity_id: input_boolean.zonwering_{{ cover }}_handen_af
+  - action: logbook.log
+    data:
+      name: Zonwering
+      entity_id: input_boolean.zonwering_{{ cover }}_neer_door_automaat
+      message: '{{ ''Screens handmatig bewogen: automaat laat ze los tot morgen''
+        if cover == ''screens'' else ''Cube handmatig bewogen: automaat laat hem los
+        tot morgen'' }}'
+  mode: queued
+  max: 10
+- id: zonwering_middernacht
+  alias: 'Zonwering: middernacht'
+  description: Zet elke nacht de tellers en 'handen af' van de zonwering terug.
+  triggers:
+  - trigger: time
+    at: 00:00:00
+  conditions: []
+  actions:
+  - action: counter.reset
+    target:
+      entity_id:
+      - counter.zonwering_screens_omlaag_vandaag
+      - counter.zonwering_cube_omlaag_vandaag
+  - action: input_boolean.turn_off
+    target:
+      entity_id:
+      - input_boolean.zonwering_screens_handen_af
+      - input_boolean.zonwering_cube_handen_af
+  mode: single
+- id: zonwering_live_schakelaar
+  alias: 'Zonwering: live schakelaar'
+  description: 'Aan: de nieuwe zonwering gaat live en de drie oude zon-automaties
+    gaan uit. Uit: terug naar schaduwmodus, oude automaties weer aan.'
+  triggers:
+  - trigger: state
+    entity_id: input_boolean.zonwering_automatisch
+    from: 'off'
+    to: 'on'
+    id: live
+  - trigger: state
+    entity_id: input_boolean.zonwering_automatisch
+    from: 'on'
+    to: 'off'
+    id: schaduw
+  conditions: []
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: live
+      sequence:
+      - action: input_boolean.turn_off
+        target:
+          entity_id:
+          - input_boolean.zonwering_screens_neer_door_automaat
+          - input_boolean.zonwering_cube_neer_door_automaat
+      - action: automation.turn_off
+        target:
+          entity_id:
+          - automation.zon_pv_screens_dicht
+          - automation.zon_pv_screens_open
+          - automation.zon_zonwering_cube
+      - action: logbook.log
+        data:
+          name: Zonwering
+          entity_id: input_boolean.zonwering_automatisch
+          message: 'Zonwering automatisch: live, oude automaties uit'
+      - action: script.zonwering_evalueren
+        data:
+          cover: screens
+      - action: script.zonwering_evalueren
+        data:
+          cover: cube
+    - conditions:
+      - condition: trigger
+        id: schaduw
+      sequence:
+      - action: automation.turn_on
+        target:
+          entity_id:
+          - automation.zon_pv_screens_dicht
+          - automation.zon_pv_screens_open
+          - automation.zon_zonwering_cube
+      - action: logbook.log
+        data:
+          name: Zonwering
+          entity_id: input_boolean.zonwering_automatisch
+          message: 'Zonwering automatisch: schaduwmodus, oude automaties weer aan'
+      - action: script.zonwering_evalueren
+        data:
+          cover: screens
+      - action: script.zonwering_evalueren
+        data:
+          cover: cube
+  mode: queued
+  max: 5
+- id: bewegingssensoren_bijwerken
+  alias: 'Bewegingssensoren: tijdsloten bijwerken'
+  description: Schuift de tijdsloten van de Hue-bewegingssensoren (entree, toilet)
+    dagelijks mee met de zon en past 'Laat op' toe (ook garage). Probeert het elk
+    kwartier opnieuw zolang een status een bridge- of schrijffout laat zien.
+  triggers:
+  - trigger: time
+    at: 03:00:00
+  - trigger: homeassistant
+    event: start
+  - trigger: state
+    entity_id: input_boolean.laat_op
+    not_from:
+    - unavailable
+    - unknown
+    not_to:
+    - unavailable
+    - unknown
+  - trigger: state
+    entity_id:
+    - input_datetime.bewegingssensoren_ochtend_winter
+    - input_datetime.bewegingssensoren_ochtend_zomer
+    - input_datetime.bewegingssensoren_dag_winter
+    - input_datetime.bewegingssensoren_dag_zomer
+    - input_datetime.bewegingssensoren_avond_winter
+    - input_datetime.bewegingssensoren_avond_zomer
+    - input_datetime.bewegingssensoren_laat_winter
+    - input_datetime.bewegingssensoren_laat_zomer
+    not_from:
+    - unavailable
+    - unknown
+    not_to:
+    - unavailable
+    - unknown
+  - trigger: time_pattern
+    minutes: /15
+    id: herhaal
+  conditions:
+  - condition: template
+    value_template: '{%- set s = [states(''input_text.bewegingssensor_entree_status''),
+      states(''input_text.bewegingssensor_toilet_status''), states(''input_text.bewegingssensor_garage_status'')]
+      -%}{{ trigger.id != ''herhaal'' or (s | select(''match'', ''(Bridge|Schrijven)'')
+      | list | count > 0) }}'
+  actions:
+  - action: script.turn_on
+    target:
+      entity_id: script.bewegingssensor_bijwerken
+    data:
+      variables:
+        sensor: entree
+    continue_on_error: true
+  - action: script.turn_on
+    target:
+      entity_id: script.bewegingssensor_bijwerken
+    data:
+      variables:
+        sensor: toilet
+    continue_on_error: true
+  - action: script.turn_on
+    target:
+      entity_id: script.bewegingssensor_bijwerken
+    data:
+      variables:
+        sensor: garage
+    continue_on_error: true
+  mode: queued
+  max: 2
+  max_exceeded: silent
+- id: laat_op_resetten
+  alias: 'Laat op: resetten'
+  description: Zet 'Laat op' de volgende ochtend om 08:00 weer uit.
+  triggers:
+  - trigger: time
+    at: 08:00:00
+  conditions:
+  - condition: state
+    entity_id: input_boolean.laat_op
+    state: 'on'
+  actions:
+  - action: input_boolean.turn_off
+    target:
+      entity_id: input_boolean.laat_op
+  mode: single
+- id: perenbomen_rood_wit_blauw_aan
+  alias: Perenbomen rood-wit-blauw aan
+  description: 'De scene Voorzijde Rood-wit-blauw is geactiveerd: het Huis-dashboard
+    toont de perenbomen in rood, wit en blauw.'
+  triggers:
+  - trigger: state
+    entity_id: scene.voorzijde_rood_wit_blauw
+  conditions:
+  - condition: template
+    value_template: '{{ trigger.to_state.state not in [''unknown'', ''unavailable'']
+      and trigger.from_state is not none and trigger.from_state.state != ''unavailable''
+      }}'
+  actions:
+  - action: input_boolean.turn_on
+    target:
+      entity_id: input_boolean.perenbomen_rood_wit_blauw
+  mode: single
+- id: perenbomen_rood_wit_blauw_uit
+  alias: Perenbomen rood-wit-blauw uit
+  description: 'Geen van de drie boomspots aan de voorzijde toont nog een felle kleur
+    (andere scene, ook ''s nachts via Hue, of lampen uit): het Huis-dashboard toont
+    de perenbomen weer gewoon.'
+  triggers:
+  - trigger: template
+    value_template: "{{ expand(['light.boom_spot_1', 'light.boom_spot_2', 'light.boom_spot_3'])\n
+      \  | selectattr('state', 'eq', 'on')\n   | selectattr('attributes.color_mode',
+      'in', ['xy', 'hs', 'rgb', 'rgbw', 'rgbww'])\n   | map(attribute='attributes.hs_color')
+      | select('defined') | map('last') | select('gt', 40) | list | count == 0 }}"
+    for: 00:00:10
+  conditions:
+  - condition: state
+    entity_id: input_boolean.perenbomen_rood_wit_blauw
+    state: 'on'
+  actions:
+  - action: input_boolean.turn_off
+    target:
+      entity_id: input_boolean.perenbomen_rood_wit_blauw
+  mode: single
+- id: wandpaneel_scherm_auto_uit
+  alias: 'Wandpaneel: scherm uit zonder beweging'
+  description: 'Het display kan zelf alleen automatisch uit met automatische helderheid.
+    Helderheid staat daarom vast op 100% en HA zet het scherm uit na 60 s zonder radarbeweging
+    (aanraken zelf is niet zichtbaar voor HA; wie het scherm bedient staat ervoor
+    en wordt door de radar gezien). Weer aan bij beweging of een knopdruk. input_boolean.wandpaneel_scherm_uit
+    onthoudt dat HA het uitzette, zodat ''aan'' maar een keer gestuurd wordt. Elke
+    minuut ook een controle: al 60 s geen beweging = (nogmaals) uit, zodat een scherm
+    dat door aanraken aanging zonder dat de radar iets zag toch weer uitgaat. Rookalarm
+    (rookmelder garage of input_boolean.rookalarm_test aan): scherm direct aan en
+    niet automatisch uit zolang het alarm loopt; het Huis-dashboard toont dan een
+    knipperende pop-up. Na elk ''aan'' zet script.wandpaneel_helderheid_bijwerken
+    de helderheid geleidelijk goed (100% overdag, 70% als het donker is, 100% bij
+    rookalarm): het display komt soms terug op de lichtsensorwaarde (bijv. 19).'
+  triggers:
+  - trigger: state
+    entity_id: binary_sensor.wandpaneel_motion
+    from: 'on'
+    to: 'off'
+    for:
+      seconds: 60
+    id: uit
+  - trigger: state
+    entity_id: binary_sensor.wandpaneel_motion
+    from: 'off'
+    to: 'on'
+    id: aan
+  - trigger: state
+    entity_id:
+    - event.wandpaneel_knop_1
+    - event.wandpaneel_knop_2
+    - event.wandpaneel_knop_3
+    - event.wandpaneel_knop_4
+    not_from:
+    - unavailable
+    - unknown
+    not_to:
+    - unavailable
+    - unknown
+    id: aan
+  - trigger: time_pattern
+    minutes: /1
+    id: controle
+  - trigger: state
+    entity_id:
+    - binary_sensor.frient_a_s_smszb_120
+    - input_boolean.rookalarm_test
+    to: 'on'
+    id: alarm
+  conditions: []
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: alarm
+      sequence:
+      - action: button.press
+        target:
+          entity_id: button.wandpaneel_scherm_aan
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.wandpaneel_scherm_uit
+      - delay:
+          milliseconds: 400
+      - action: script.turn_on
+        target:
+          entity_id: script.wandpaneel_helderheid_bijwerken
+        data:
+          variables:
+            level: 100
+    - conditions:
+      - condition: trigger
+        id: uit
+      - condition: not
+        conditions:
+        - condition: state
+          entity_id: binary_sensor.frient_a_s_smszb_120
+          state: 'on'
+        - condition: state
+          entity_id: input_boolean.rookalarm_test
+          state: 'on'
+      sequence:
+      - action: button.press
+        target:
+          entity_id: button.wandpaneel_scherm_uit
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.wandpaneel_scherm_uit
+    - conditions:
+      - condition: trigger
+        id: controle
+      - condition: state
+        entity_id: binary_sensor.wandpaneel_motion
+        state: 'off'
+        for:
+          seconds: 60
+      - condition: not
+        conditions:
+        - condition: state
+          entity_id: binary_sensor.frient_a_s_smszb_120
+          state: 'on'
+        - condition: state
+          entity_id: input_boolean.rookalarm_test
+          state: 'on'
+      sequence:
+      - action: button.press
+        target:
+          entity_id: button.wandpaneel_scherm_uit
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.wandpaneel_scherm_uit
+    - conditions:
+      - condition: trigger
+        id: aan
+      - condition: state
+        entity_id: input_boolean.wandpaneel_scherm_uit
+        state: 'on'
+      sequence:
+      - action: button.press
+        target:
+          entity_id: button.wandpaneel_scherm_aan
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.wandpaneel_scherm_uit
+      - delay:
+          milliseconds: 400
+      - action: script.turn_on
+        target:
+          entity_id: script.wandpaneel_helderheid_bijwerken
+  mode: restart
+- id: wandpaneel_helderheid_dag_nacht
+  alias: 'Wandpaneel: helderheid dag en nacht'
+  description: 'Als de zon door -4 graden gaat (ongeveer een half uur voor zonsopkomst
+    en na zonsondergang) en het scherm aan staat: in 3 seconden naar 100% (dag) of
+    70% (donker). Staat het scherm uit, dan doet de volgende ''aan'' het (automation.wandpaneel_scherm_uit_zonder_beweging).'
+  triggers:
+  - trigger: numeric_state
+    entity_id: sun.sun
+    attribute: elevation
+    above: -4
+  - trigger: numeric_state
+    entity_id: sun.sun
+    attribute: elevation
+    below: -4
+  conditions:
+  - condition: state
+    entity_id: input_boolean.wandpaneel_scherm_uit
+    state: 'off'
+  actions:
+  - action: script.turn_on
+    target:
+      entity_id: script.wandpaneel_helderheid_bijwerken
+    data:
+      variables:
+        duur: 3
+  mode: restart
+- id: vlag_uit_vlaggendagen
+  alias: Vlag uit op vlaggendagen
+  description: 'Zet de vlag (input_boolean.vlag_uit, ook op het huis in het dashboard)
+    aan op een Nederlandse vlaggendag (binary_sensor.vlag_uithangen: Rijksoverheid
+    vlaginstructie, de dagen voor alle rijksgebouwen; van 08:00 of zonsopkomst; 4
+    mei halfstok vanaf 18:00) en uit bij zonsondergang, elke dag. Gebouwd 3 dec 2026.'
+  triggers:
+  - trigger: state
+    entity_id: binary_sensor.vlag_uithangen
+    to: 'on'
+    not_from:
+    - unknown
+    - unavailable
+    id: uit
+  - trigger: state
+    entity_id: binary_sensor.vlag_uithangen
+    from: 'on'
+    to: 'off'
+    id: binnen
+  - trigger: sun
+    event: sunset
+    id: binnen
+  conditions: []
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: uit
+      sequence:
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.vlag_uit
+    - conditions:
+      - condition: trigger
+        id: binnen
+      - condition: state
+        entity_id: input_boolean.vlag_uit
+        state: 'on'
+      sequence:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.vlag_uit
+  mode: single

@@ -1,0 +1,7 @@
+{
+  "_comment": "Copy to tools/scrub.local.json (git ignores it). Real value on the left, placeholder on the right. Longer values win, and the check is case-insensitive, so list every spelling.",
+  "192.0.2.10": "<HA_HOST>",
+  "192.0.2.20": "<WALL_PANEL_IP>",
+  "Jane": "Partner",
+  "jane": "partner"
+}

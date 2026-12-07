@@ -1,0 +1,36 @@
+# Hue Bridge 1 (<PRIVATE_IP>): read and write the motion-sensor rules (behavior_instance)
+# for the "Bewegingssensoren" automation. The key (hue_bridge1_key) is in the main secrets.yaml.
+hue_bridge1_get:
+  url: "https://<PRIVATE_IP>/clip/v2/resource/behavior_instance/{{ id }}"
+  method: get
+  headers:
+    hue-application-key: !secret hue_bridge1_key
+  verify_ssl: false
+  timeout: 10
+hue_bridge1_put:
+  url: "https://<PRIVATE_IP>/clip/v2/resource/behavior_instance/{{ id }}"
+  method: put
+  headers:
+    hue-application-key: !secret hue_bridge1_key
+  content_type: "application/json"
+  payload: '{{ {"configuration": cfg} | to_json }}'
+  verify_ssl: false
+  timeout: 10
+
+# Hue Bridge 2 (<PRIVATE_IP>, Hue-Bridge-2.local): same commands, for future use.
+hue_bridge2_get:
+  url: "https://<PRIVATE_IP>/clip/v2/resource/behavior_instance/{{ id }}"
+  method: get
+  headers:
+    hue-application-key: !secret hue_bridge2_key
+  verify_ssl: false
+  timeout: 10
+hue_bridge2_put:
+  url: "https://<PRIVATE_IP>/clip/v2/resource/behavior_instance/{{ id }}"
+  method: put
+  headers:
+    hue-application-key: !secret hue_bridge2_key
+  content_type: "application/json"
+  payload: '{{ {"configuration": cfg} | to_json }}'
+  verify_ssl: false
+  timeout: 10

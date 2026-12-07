@@ -1,0 +1,15 @@
+# utility_meter helpers made in the UI (Settings > Devices & services > Helpers).
+- title: Gas Real-Time Consumption
+  entities:
+  - sensor.gas_real_time_consumption
+  options:
+    source: sensor.gas_meter_gas_consumption_2
+    periodically_resetting: true
+    always_available: false
+- title: Jacuzzi Utility
+  entities:
+  - sensor.jacuzzi_utility
+  options:
+    source: sensor.jacuzzi_electric_consumption_kwh
+    periodically_resetting: true
+    always_available: false

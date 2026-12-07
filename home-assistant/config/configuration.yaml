@@ -1,0 +1,68 @@
+
+# Loads default set of integrations. Do not remove.
+default_config:
+
+# Text to speech
+tts:
+  - platform: google_translate
+
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml
+
+notify:
+  - name: ALL_IPHONES
+    platform: group
+    services:
+      - service: mobile_app_koos_14_pro_max
+      - service: mobile_app_partner_s_iphone_12_pro_max
+
+template:
+- sensor:
+  - default_entity_id: sensor.climate_last_preset
+    name: Climate last preset mode
+    state: home
+
+- sensor:
+  - unit_of_measurement: kWh
+    default_entity_id: sensor.electricity_meter_power_consumption_nosun
+    icon: mdi:lightning-bolt
+    name: Stroom
+    state: "{% if states('sensor.electricity_meter_power_consumption')|float > 0 %}\n
+      \ {{ states('sensor.inverter_goodwe_power')|float / 1000 + states('sensor.electricity_meter_power_consumption')|float
+      }}\n{% else %}\n  {{ states('sensor.inverter_goodwe_power')|float / 1000 - states('sensor.electricity_meter_power_production')|float
+      }}\n{% endif %}"
+
+# Honeywell Evohome
+evohome:
+  username: !secret evohome_username
+  password: !secret evohome_password
+
+# REST commands: rest_commands/hue.yaml (Hue Bridge 1+2 motion-sensor rules, Bewegingssensoren),
+# rest_commands/open_meteo.yaml (Open-Meteo ensemble for Sneeuw)
+rest_command: !include_dir_merge_named rest_commands
+
+# Sneeuw: snow detection (radar + Open-Meteo ensemble + temperature), see templates/sneeuw.yaml
+template sneeuw: !include templates/sneeuw.yaml
+template zelfvoorzienend: !include templates/zelfvoorzienend_batterij.yaml
+template prijshandel: !include templates/dynamic_ess_prijshandel.yaml
+
+# --- Dynamic ESS laadschema (Claude, dec 2026) -------------------------------
+# Leest de 48 geplande kwartierslots rechtstreeks van de Cerbo GX MQTT-broker
+# (<PRIVATE_IP>:1883). De victron_gx-integratie toont alleen het huidige slot.
+# Script: /config/dess_schedule.py   Grafiek: dashboard Energie.
+command_line:
+  - sensor:
+      name: Dynamic ESS plan
+      unique_id: dess_plan_schedule
+      command: "python3 /config/dess_schedule.py"
+      command_timeout: 30
+      scan_interval: 300
+      unit_of_measurement: slots
+      value_template: "{{ value_json.count }}"
+      json_attributes:
+        - slots
+        - updated
+        - horizon_end
+        - soc_min
+        - soc_max

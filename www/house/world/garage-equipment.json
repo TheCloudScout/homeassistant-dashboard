@@ -1,0 +1,29 @@
+{
+  "view": "energy",
+  "origin": "top-left",
+  "units": "fraction of rendered image",
+  "width": 752,
+  "height": 640,
+  "equipment": {
+    "Victron inverter L1": {
+      "x": 0.33247,
+      "y": 0.91647
+    },
+    "Victron inverter L2": {
+      "x": 0.39306,
+      "y": 0.91655
+    },
+    "Victron inverter L3": {
+      "x": 0.45364,
+      "y": 0.91663
+    },
+    "Garage battery 1": {
+      "x": 0.35568,
+      "y": 0.83764
+    },
+    "Garage battery 2": {
+      "x": 0.4363,
+      "y": 0.83774
+    }
+  }
+}

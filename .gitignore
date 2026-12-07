@@ -1,0 +1,27 @@
+# Media lives in OneDrive, not in git. See media-manifest.tsv and tools/media.py.
+*.mp4
+*.mov
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.blend
+*.blend1
+*.glb
+*.pdf
+
+# Published media: README screenshots and the video tour.
+!docs/screenshots/**
+!docs/tour/*.mp4
+
+# Local only
+tools/scrub.local.json
+*.local.*
+.superpowers/
+
+# Python and macOS
+__pycache__/
+*.pyc
+.venv/
+.DS_Store

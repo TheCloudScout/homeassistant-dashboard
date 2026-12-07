@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>House cameras</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #0b0e12; color: #f2e9d9; font: 1rem system-ui, sans-serif }
+    main { width: min(100%, 752px); margin: auto }
+    .stage { position: relative; aspect-ratio: 752 / 640; background: #11141a; overflow: hidden }
+    .stage img, .stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain }
+    nav, #shades { display: flex; align-items: center; flex-wrap: wrap; padding: 5px 7px; gap: 4px; background: #15191e }
+    [hidden] { display: none !important }
+    .embedded main { height: 100vh; height: 100dvh; display: flex; flex-direction: column }
+    .embedded .stage { flex: 1; min-height: 0; aspect-ratio: auto }
+    /* Inside a card, fill it edge to edge; a card wider than 752 px scales the picture up. */
+    .embedded main { width: 100% }
+    .embedded.bare .stage img, .embedded.bare .stage video { object-fit: cover }
+    .still-frame { position: absolute; inset: 0 }
+    nav, #shades, #scene-states { flex: none }
+    #scene-states { background: #15191e; padding: 5px 9px; font-size: .9rem }
+    #scene-states summary { cursor: pointer }
+    #scene-states .fields { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center }
+    #scene-states select { background: #24272c }
+    .bare #scene-states { display: none }
+    .bare nav, .bare #shades { display: none !important }
+    button, select { min-height: 40px; padding: 0 .65em; font: inherit; background: transparent;
+                     color: #cfceca; border: 1px solid transparent; border-radius: 5px; cursor: pointer }
+    button[aria-pressed=true] { background: #343335; color: #ffdcac }
+    :is(button, select):focus-visible { outline: 2px solid #ffca81; outline-offset: -2px }
+    .daynight { position: absolute; z-index: 3; top: 10px; right: 10px; width: 62px; height: 32px; min-height: 0; padding: 0;
+                border-radius: 16px; border: 1px solid rgba(255, 255, 255, .3); backdrop-filter: blur(3px);
+                background: linear-gradient(90deg, rgba(255, 214, 10, .82), rgba(255, 149, 0, .82));
+                box-shadow: 0 2px 8px rgba(0, 0, 0, .35) }
+    .daynight[aria-pressed=true] { background: linear-gradient(90deg, rgba(64, 64, 68, .8), rgba(30, 30, 34, .8)) }
+    .no-daynight .daynight { display: none }
+    .daynight::before { content: ''; position: absolute; inset: -8px }
+    .daynight .knob { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%;
+                      background: #fff; display: grid; place-items: center; transform: translateX(30px);
+                      transition: transform .25s ease }
+    .daynight[aria-pressed=true] .knob { transform: none }
+    .daynight svg { grid-area: 1 / 1; width: 17px; height: 17px }
+    .daynight .sun { fill: #2b2b2e; stroke: #2b2b2e; stroke-width: 1.8; stroke-linecap: round }
+    .daynight .moon { fill: #2b2b2e; display: none }
+    .daynight[aria-pressed=true] .sun { display: none }
+    .daynight[aria-pressed=true] .moon { display: block }
+    @media (prefers-reduced-motion: reduce) {
+      .daynight .knob { transition: none }
+    }
+    #shades { align-items: end; border-top: 1px solid #333539; gap: 8px }
+    #shades label { flex: 1; display: grid; gap: 2px; min-width: 0; color: #c9c3b8; font-size: .8rem }
+    #shades select { width: 100%; background: #24272c; color: #f2e9d9; border-color: #47494e }
+    #shades select:disabled { opacity: .9; cursor: default }
+    #connection, #problem { margin: 0; padding: 4px 9px; font-size: .85rem; background: #24272c; color: #ffdcac }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+    @media (max-width: 550px) { nav button { font-size: .875rem; padding-inline: .5em } }
+  </style>
+  <script>
+    // Set before the first paint (player.js runs later), so the pill and the player's own buttons never flash up.
+    (function (query, classes) {
+      classes.toggle('embedded', window.parent !== window);
+      classes.toggle('bare', query.get('controls') === 'none');
+      classes.toggle('no-daynight', query.get('daynight') === '0');
+    })(new URLSearchParams(location.search), document.documentElement.classList);
+  </script>
+  <script defer src="moves.js?v=10"></script>
+  <script defer src="states.js?v=12"></script>
+  <script defer src="player.js?v=21"></script>
+</head>
+<body>
+<main>
+  <div class="stage" aria-label="House camera view">
+    <button type="button" id="light" class="daynight" aria-label="Evening lighting" aria-pressed="false">
+      <span class="knob" aria-hidden="true">
+        <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.4"/><path d="M12 1.8v2.8M12 19.4v2.8M1.8 12h2.8M19.4 12h2.8M4.8 4.8l2 2M17.2 17.2l2 2M4.8 19.2l2-2M17.2 6.8l2-2"/></svg>
+        <svg class="moon" viewBox="0 0 24 24"><path d="M13.6 2.6a9.6 9.6 0 1 0 7.9 15.1 8 8 0 0 1-7.9-15.1Z"/><path d="M17.3 4.4l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6Z"/><path d="M20.6 9.2l.4 1 1 .4-1 .4-.4 1-.4-1-1-.4 1-.4Z"/></svg>
+      </span>
+    </button>
+  </div>
+  <nav aria-label="House cameras">
+    <button type="button" data-view="main-overview">Main overview</button>
+    <button type="button" data-view="car">Car</button>
+    <button type="button" data-view="energy">Energy</button>
+    <button type="button" data-view="back-yard">Back yard</button>
+    <button type="button" data-view="side-yard">Side yard</button>
+    <button type="button" data-view="sun-shades">Sun shades</button>
+  </nav>
+  <section id="shades" aria-label="Shade positions" hidden>
+    <label>Patio window (Links)<select name="links"><option value="open">Open</option><option value="part">Slightly closed</option><option value="closed">Closed</option></select></label>
+    <label>Patio window (Rechts)<select name="rechts"><option value="open">Open</option><option value="part">Slightly closed</option><option value="closed">Closed</option></select></label>
+    <label>Cube roof<select name="cube"><option value="closed">Closed</option><option value="part">Slightly open</option><option value="open">Open</option></select></label>
+    <button type="button" id="live" hidden>Use live positions</button>
+  </section>
+  <details id="scene-states">
+    <summary>Scene states</summary>
+    <div class="fields">
+      <label>Driveway <select name="car"><option value="home">Car at home</option><option value="away">Car away</option></select></label>
+      <label><input type="checkbox" name="plugged"> Car plugged in</label>
+      <label>Bin at kerb <select name="bin"><option value="stored">None</option><option value="blue">Blue</option><option value="orange">Orange</option><option value="green">Green</option></select></label>
+      <label><input type="checkbox" name="flag"> Dutch flag</label>
+      <label><input type="checkbox" name="tricolour"> Red, white and blue pear lights</label>
+      <label><input type="checkbox" name="garage"> Garage roof cutaway in Energy</label>
+    </div>
+  </details>
+  <p id="connection" hidden></p>
+  <p id="problem" role="alert" hidden></p>
+  <span role="status" class="sr"></span>
+</main>
+</body>
+</html>

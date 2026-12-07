@@ -1,0 +1,38 @@
+# group helpers made in the UI (Settings > Devices & services > Helpers).
+- title: Eettafel groep
+  entities:
+  - light.eettafel_groep
+  options:
+    entities:
+    - light.eettafel
+    - light.hue_iris_2
+    hide_members: false
+    all: false
+- title: Erker spots
+  entities:
+  - light.erker_spots
+  options:
+    entities:
+    - light.erker_spot_1
+    - light.erker_spot_2
+    - light.erker_spot_3
+    hide_members: false
+    all: false
+- title: Screens
+  entities:
+  - cover.screens
+  options:
+    entities:
+    - cover.links
+    - cover.rechts
+    hide_members: false
+- title: TV hoek spots
+  entities:
+  - light.tv_hoek_spots
+  options:
+    entities:
+    - light.tv_hoek_spot_1
+    - light.tv_hoek_spot_2
+    - light.tv_hoek_spot_3
+    hide_members: false
+    all: false

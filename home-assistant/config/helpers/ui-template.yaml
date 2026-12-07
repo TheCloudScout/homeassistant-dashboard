@@ -1,0 +1,720 @@
+# template helpers made in the UI (Settings > Devices & services > Helpers).
+- title: Batterijen bijna leeg
+  entities:
+  - sensor.batterijen_bijna_leeg
+  options:
+    state: '{% set _ = now() %}{% set ns = namespace(l=[]) %}{% for e in label_entities(''batterij_bewaken'') %}{% set s = states(e) %}{% if s == ''unavailable'' %}{% set so = expand(e) | first %}{% if so and so.last_changed < now() - timedelta(hours=1) %}{% set ns.l = ns.l + [(-1, e)] %}{% endif %}{% elif e.startswith(''binary_sensor.'') %}{% if s == ''on'' %}{% set ns.l = ns.l + [(0, e)] %}{% endif %}{% elif s | is_number and s | float < 20 %}{% set ns.l = ns.l + [(s | float, e)] %}{% endif %}{% endfor %}{% set low = ns.l | sort %}{{ low | count }}'
+    device_class: null
+    state_class: null
+    unit_of_measurement: null
+    device_id: null
+    additional_options:
+      availability: null
+- title: Gas in gebruik
+  entities:
+  - binary_sensor.gas_in_gebruik
+  options:
+    state: |-
+      {%- set meter = states.sensor.gas_meter_gas_consumption_2 -%}
+      {{ meter is not none and meter.state | is_number and (now() - meter.last_changed).total_seconds() < 360
+         and states('sensor.gasverbruik_nu') | float(0) > 0 }}
+    device_class: null
+    device_id: null
+    additional_options:
+      availability: null
+      delay_on: null
+      delay_off: null
+- title: Goedkoopste moment
+  entities:
+  - sensor.goedkoopste_moment
+  options:
+    state: |-
+      {% set s = as_datetime(states('sensor.goedkoopste_moment_start'), none) %}
+      {% if s is none %}Onbekend
+      {% else %}
+      {% set s = s | as_local %}{% set e = s + timedelta(hours=3) %}
+      {% if s <= now() %}Nu tot {{ e.strftime('%H:%M') }}
+      {% else %}{{ 'Vandaag' if s.date() == now().date() else 'Vannacht' if s.hour < 6 and s.date() == (now() + timedelta(days=1)).date() else 'Morgen' }} {{ s.strftime('%H:%M') }} - {{ e.strftime('%H:%M') }}{% endif %}
+      {% endif %}
+    device_class: null
+    state_class: null
+    unit_of_measurement: null
+    device_id: null
+    additional_options:
+      availability: null
+- title: Goedkoopste moment start
+  entities:
+  - sensor.goedkoopste_moment_start
+  options:
+    state: |-
+      {% set f = state_attr('sensor.zonneplan_current_quarter_hourly_electricity_tariff', 'forecast') or [] %}
+      {% set limit = now() + timedelta(hours=12) %}
+      {% set ns = namespace(p=[], s=[], best=none, bi=-1) %}
+      {% for x in f if as_datetime(x.end_date) > now() %}
+      {% set ns.p = ns.p + [x.price_tax_included.amount] %}{% set ns.s = ns.s + [x.start_date] %}
+      {% endfor %}
+      {% set n = [12, ns.p | length] | min %}
+      {% if n > 0 %}
+      {% for i in range(0, ns.p | length - n + 1) if as_datetime(ns.s[i]) <= limit %}
+      {% set t = ns.p[i:i + n] | sum %}
+      {% if ns.best is none or t < ns.best %}{% set ns.best = t %}{% set ns.bi = i %}{% endif %}
+      {% endfor %}
+      {{ ns.s[ns.bi] }}
+      {% endif %}
+    device_class: timestamp
+    state_class: null
+    unit_of_measurement: null
+    device_id: null
+    additional_options:
+      availability: null
+- title: Huis beeld auto
+  entities:
+  - sensor.huis_beeld_auto
+  options:
+    state: |-
+      {#- Tesla on the house picture: battery and range (estimate after a drive, else ideal). -#}
+      {%- set b = states('sensor.ultraman_battery_level') -%}
+      {%- set r = states('sensor.ultraman_estimate_battery_range') -%}
+      {%- set r = r if r | is_number else states('sensor.ultraman_ideal_battery_range') -%}
+      {%- if b | is_number -%}{{ (b | float) | round(0) | int }}%{{ ' · ' ~ ((r | float) | round(0) | int) ~ ' km' if r | is_number else '' }}{%- else -%}-{%- endif -%}
+    device_class: null
+    state_class: null
+    unit_of_measurement: null
+    device_id: null
+    additional_options:
+      availability: null
+- title: Huis beeld auto klimaat
+  entities:
+  - sensor.huis_beeld_auto_klimaat
+  options:
+    state: |-
+      {#- Same label as the old climate button on the Auto page (script.ultraman_klimaat). -#}
+      {% set c = states('climate.ultraman_climate') %}{% set i = states('sensor.ultraman_inside_temperature') %}{% set o = states('sensor.ultraman_outside_temperature') %}{% set t = state_attr('climate.ultraman_climate', 'temperature') | float(21) %}{% set ref = i if i | is_number else o %}{% if c in ['off', 'unknown', 'unavailable'] %}{% set v = 'off' %}{% elif ref | is_number and ref | float > t + 0.5 %}{% set v = 'cool' %}{% elif ref | is_number and ref | float < t - 0.5 %}{% set v = 'warm' %}{% else %}{% set v = 'cool' if o | is_number and o | float > t else 'warm' %}{% endif %}{% set summer = o | is_number and o | float >= 20 %}{% set d = is_state('switch.ultraman_defrost', 'on') %}{% set frost = o | is_number and o | float < 3 %}{{ 'Ontdooit' if d else 'Verwarmt' if v == 'warm' else 'Koelt' if v == 'cool' else ('Ontdooien' if frost else 'Voorkoelen' if summer else 'Voorverwarmen') }}
+    device_class: null
+    state_class: null
+    unit_of_measurement: null
+    device_id: null
+    additional_options:
+      availability: null
+- title: Huis beeld auto klimaat detail
+  entities:
+  - sensor.huis_beeld_auto_klimaat_detail
+  options:
+    state: |-
+      {#- Same second line as the old climate button on the Auto page. -#}
+      {% set c = states('climate.ultraman_climate') %}{% set i = states('sensor.ultraman_inside_temperature') %}{% set o = states('sensor.ultraman_outside_temperature') %}{% set t = state_attr('climate.ultraman_climate', 'temperature') | float(21) %}{% set ref = i if i | is_number else o %}{% if c in ['off', 'unknown', 'unavailable'] %}{% set v = 'off' %}{% elif ref | is_number and ref | float > t + 0.5 %}{% set v = 'cool' %}{% elif ref | is_number and ref | float < t - 0.5 %}{% set v = 'warm' %}{% else %}{% set v = 'cool' if o | is_number and o | float > t else 'warm' %}{% endif %}{% set summer = o | is_number and o | float >= 20 %}{% set d = is_state('switch.ultraman_defrost', 'on') %}{% set frost = o | is_number and o | float < 3 %}{% if d %}Aan, maximaal{{ ', buiten ' ~ (o | float | round(1) | string | replace('.', ',')) ~ ' °C' if o | is_number else '' }}{% elif v != 'off' %}{{ (i | float | round(1) | string | replace('.', ',')) ~ ' naar ' if i | is_number else 'Naar ' }}{{ t | float | round(1) | string | replace('.', ',') }} °C{% elif frost %}Uit, buiten {{ o | float | round(1) | string | replace('.', ',') }} °C{% else %}Uit{{ ', binnen ' ~ (i | float | round(1) | string | replace('.', ',')) ~ ' °C' if i | is_number else '' }}{% endif %}
+    device_class: null
+    state_class: null
+    unit_of_measurement: null
+    device_id: null
+    additional_options:
+      availability: null
+- title: Huis beeld auto laadschema
+  entities:
+  - sensor.huis_beeld_auto_laadschema
+  options:
+    state: |-
+      {#- Charge schedule as HA set it: Slim laden on = daily from the last start sent (input_datetime) until 07:00; off = no schedule. -#}
+      {%- set h = state_attr('input_datetime.ultraman_laadstart_ingesteld', 'hour') -%}
+      {%- set m = state_attr('input_datetime.ultraman_laadstart_ingesteld', 'minute') -%}
+      {%- if is_state('input_boolean.ultraman_slim_laden', 'on') -%}
+      {{ 'Laadschema %02d:%02d-07:00' | format(h, m) if h is not none and m is not none else 'Slim laden aan' }}
+      {%- else -%}Geen schema, laadt direct
+      {%- endif -%}
+    device_class: null
+    state_class: null
+    unit_of_measurement: null
+    device_id: null
+    additional_options:
+      availability: null
+- title: Huis beeld auto laden
+  entities:
+  - sensor.huis_beeld_auto_laden
+  options:
+    state: |-
+      {#- Charging line above the charge schedule on the car picture (the limit is on the page): Laadt N kW, nog X / Klaar met laden, +N kWh / Aan de lader / Niet aan de lader. -#}
+      {%- set c = states('sensor.ultraman_charging') -%}
+      {%- set p = states('sensor.ultraman_charger_power') | float(0) -%}
+      {%- set t = states('sensor.ultraman_time_to_full_charge') | as_datetime(none) -%}
+      {%- set e = states('sensor.ultraman_charge_energy_added') | float(none) -%}
+      {%- if c in ['charging', 'starting'] -%}
+      {%- set m = ((t - now()).total_seconds() / 60) | round(0) | int if t is not none and t > now() else none -%}
+      Laadt{{ ' ' ~ (p | round(1) | string | replace('.', ',')) ~ ' kW' if p > 0 else '' }}{{ ', nog ' ~ ((m // 60) ~ ' u ' if m >= 60 else '') ~ (m % 60) ~ ' min' if m is not none else '' }}
+      {%- elif c == 'complete' -%}Klaar met laden{{ ', +' ~ (e | round(1) | string | replace('.', ',')) ~ ' kWh' if e is not none and e > 0 else '' }}
+      {%- elif c in ['stopped', 'no_power'] or is_state('binary_sensor.ultraman_charge_cable', 'on') -%}Aan de lader
+      {%- elif c == 'disconnected' or is_state('binary_sensor.ultraman_charge_cable', 'off') -%}Niet aan de lader
+      {%- else -%}-
+      {%- endif -%}
+    device_class: null
+    state_class: null
+    unit_of_measurement: null
+    device_id: null
+    additional_options:
+      availability: null
+- title: Huis beeld auto status
+  entities:
+  - sensor.huis_beeld_auto_status
+  options:
+    state: |-
+      {#- Second line on the car: charging, defrosting, heating up or cooling down; '-' when idle. -#}
+      {%- set c = states('sensor.ultraman_charging') -%}
+      {%- set cl = states('climate.ultraman_climate') -%}
+      {%- if c in ['charging', 'starting'] -%}
+        {%- set p = states('sensor.ultraman_charger_power') | float(0) -%}Laadt{{ ' ' ~ (p | round(1) | string | replace('.', ',')) ~ ' kW' if p > 0 else '' }}
+      {%- elif is_state('switch.ultraman_defrost', 'on') -%}Ontdooit
+      {%- elif cl not in ['off', 'unknown', 'unavailable'] -%}
+        {%- set i = states('sensor.ultraman_inside_temperature') | float(0) -%}{%- set t = state_attr('climate.ultraman_climate', 'temperature') | float(21) -%}
+        {{- 'Warmt op' if i < t - 0.5 else 'Koelt af' if i > t + 0.5 else 'Klimaat aan' -}}
+      {%- else -%}-{%- endif -%}
+    device_class: null
+    state_class: null
+    unit_of_measurement: null
+    device_id: null
+    additional_options:
+      availability: null
+- title: Huis beeld batterij inhoud
+  entities:
+  - sensor.huis_beeld_batterij_inhoud
+  options:
+    state: |-
+      {#- Home battery contents for the house picture: N van 32 kWh (2x EVE 16 kWh). Total SoC from sensor.thuisbatterij_laadtoestand (Victron). -#}
+      {%- set capacity = 32 -%}
+      {%- set soc = states('sensor.thuisbatterij_laadtoestand') | float(none) -%}
+      {%- if soc is none -%}{{ capacity }} kWh
+      {%- else -%}{{ (capacity * soc / 100) | round(1) | string | replace('.', ',') }} van {{ capacity }} kWh
+      {%- endif -%}
+    device_class: null
+    state_class: null
+    unit_of_measurement: null
+    device_id: null
+    additional_options:
+      availability: null
+- title: Huis beeld jacuzzi
+  entities:
+  - sensor.huis_beeld_jacuzzi
+  options:
+    state: |-
+      {#- Jacuzzi for the house picture, from its Z-Wave heavy duty switch: about 3 kW = heating, about 335 W = pump only, about 3 W = idle. -#}
+      {%- set s = states('switch.heavy_duty_switch') -%}
+      {%- set w = states('sensor.heavy_duty_switch_electric_consumption_w') | float(none) -%}
+      {%- if s == 'off' -%}Uit
+      {%- elif s != 'on' or w is none -%}-
+      {%- elif w >= 2000 -%}Warmt op
+      {%- elif w >= 150 -%}Pomp aan
+      {%- else -%}In rust
+      {%- endif -%}
+    device_class: null
+    state_class: null
+    unit_of_measurement: null
+    device_id: null
+    additional_options:
+      availability: null
+- title: Huis beeld net
+  entities:
+  - sensor.huis_beeld_net
+  options:
+    state: |-
+      {#- Grid reading for the house picture: Koopt / Verkoopt N kW. Within 0.2 kW of zero it is '-' (hidden):
+          ESS keeps the grid near 0 and that wobble should not flip the text. -#}
+      {%- set c = states('sensor.electricity_meter_power_consumption') | float(none) -%}
+      {%- set p = states('sensor.electricity_meter_power_production') | float(none) -%}
+      {%- if c is none or p is none -%}-
+      {%- else -%}
+      {%- set kw = c - p -%}
+      {%- set t = ((kw | abs) | round(1) | string | replace('.', ',')) ~ ' kW' -%}
+      {{ 'Koopt ' ~ t if kw > 0.2 else ('Verkoopt ' ~ t if kw < -0.2 else '-') }}
+      {%- endif -%}
+    device_class: null
+    state_class: null
+    unit_of_measurement: null
+    device_id: null
+    additional_options:
+      availability: null
+- title: Huis beeld stroombron
+  entities:
+  - sensor.huis_beeld_stroombron
+  options:
+    state: |-
+      {#- Where the house gets its power, for the grid bubble on the house picture (Thuis + Energie).
+          Small grid wobble is ignored: ESS keeps the grid near 0, so grid only counts above 0.2 kW import.
+          Grid from the P1 (sensor.stroomnet_vermogen, kW, + = buying), Victron grid meter as fallback. -#}
+      {%- set grid = states('sensor.stroomnet_vermogen') | float(none) -%}
+      {%- if grid is none -%}{%- set grid = (states('sensor.grid_power') | float(none)) -%}{%- if grid is not none -%}{%- set grid = grid / 1000 -%}{%- endif -%}{%- endif -%}
+      {%- set bat = states('sensor.thuisbatterij_vermogen') | float(0) -%}
+      {%- set pv = states('sensor.zonnepanelen_vermogen') | float(0) -%}
+      {%- if grid is none -%}-
+      {%- else -%}
+      {%- set ns = namespace(p=[]) -%}
+      {%- if pv > 100 -%}{%- set ns.p = ns.p + ['zon'] -%}{%- endif -%}
+      {%- if bat < -100 -%}{%- set ns.p = ns.p + ['batterij'] -%}{%- endif -%}
+      {%- if grid > 0.2 or not ns.p -%}{%- set ns.p = ns.p + ['net'] -%}{%- endif -%}
+      {%- if ns.p | length == 1 -%}Op {{ ns.p[0] }}
+      {%- else -%}{{ (ns.p[:-1] | join(', ') ~ ' + ' ~ ns.p[-1]) | capitalize }}
+      {%- endif -%}
+      {%- endif -%}
+    device_class: null
+    state_class: null
+    unit_of_measurement: null
+    device_id: null
+    additional_options:
+      availability: null
+- title: Huis beeld zon
+  entities:
+  - sensor.huis_beeld_zon
+  options:
+    state: |-
+      {#- Current solar production for the house picture: GoodWe now, plus Victron from 3 Dec (both in W). -#}
+      {%- set w = (states('sensor.inverter_goodwe_power') | float(0)) + (states('sensor.zonnepanelen_victron_vermogen') | float(0)) -%}
+      {{ (w / 1000) | round(1) | string | replace('.', ',') }} kW
+    device_class: null
+    state_class: null
+    unit_of_measurement: null
+    device_id: null
+    additional_options:
+      availability: null
+- title: Huisverbruik vermogen
+  entities:
+  - sensor.huisverbruik_vermogen
+  options:
+    state: '{% set p = [''sensor.ac_system_0_consumption_power_l1'', ''sensor.ac_system_0_consumption_power_l2'', ''sensor.ac_system_0_consumption_power_l3''] | map(''states'') | select(''is_number'') | map(''float'') | list %}{{ (p | sum) | round(0) if p | count == 3 else none }}'
+    device_class: power
+    state_class: measurement
+    unit_of_measurement: W
+    device_id: null
+    additional_options:
+      availability: null
+- title: Kliko aan straat
+  entities:
+  - sensor.kliko_aan_straat
+  options:
+    state: |-
+      {#- Bin at the kerb in the house picture: from 08:00 the day before a collection until 18:00 on the day.
+          When two windows overlap (GFT Monday, PMD Tuesday), the earliest collection wins. -#}
+      {%- set n = now().replace(tzinfo=none) -%}
+      {%- set ns = namespace(c='Geen', end=none) -%}
+      {%- for d, c in [(state_attr('sensor.avri_gft', 'Sort_date'), 'Groen'), (state_attr('sensor.avri_pmd', 'Sort_date'), 'Oranje'), (state_attr('sensor.avri_papier', 'Sort_date'), 'Blauw')] -%}
+        {%- if d | string is match('^[0-9]{8}$') -%}
+          {%- set end = strptime(d | string ~ ' 18:00', '%Y%m%d %H:%M') -%}
+          {%- set start = end - timedelta(hours=34) -%}
+          {%- if start <= n and n < end and (ns.end is none or end < ns.end) -%}{%- set ns.c = c -%}{%- set ns.end = end -%}{%- endif -%}
+        {%- endif -%}
+      {%- endfor -%}
+      {{ ns.c }}
+    device_class: null
+    state_class: null
+    unit_of_measurement: null
+    device_id: null
+    additional_options:
+      availability: null
+- title: Onkyo bron
+  entities:
+  - sensor.onkyo_bron
+  options:
+    state: |-
+      {%- set r = 'media_player.tx_nr809_2' -%}
+      {%- if is_state(r, 'on') -%}
+      {%- set s = state_attr(r, 'source') or '' -%}
+      {{ 'Spotify' if 'PC' in s else 'Game' if 'GAME' in s else 'TV' if 'TV' in s else 'Kabel' if 'CBL' in s else s or 'Aan' }}
+      {%- elif states(r) in ['unavailable', 'unknown'] -%}onbekend
+      {%- else -%}Uit
+      {%- endif -%}
+    device_class: null
+    state_class: null
+    unit_of_measurement: null
+    device_id: null
+    additional_options:
+      availability: null
+- title: Sinterklaas
+  entities:
+  - binary_sensor.sinterklaas
+  options:
+    state: '{{ now().month == 12 and now().day in [4, 5] }}'
+    device_class: null
+    device_id: null
+    additional_options:
+      availability: null
+      delay_on: null
+      delay_off: null
+- title: Stroomnet vermogen
+  entities:
+  - sensor.stroomnet_vermogen
+  options:
+    state: |-
+      {#- Power to or from the grid in kW (P1 meter): positive = buying (afname), negative = selling (teruglevering). -#}
+      {%- set c = states('sensor.electricity_meter_power_consumption') | float(none) -%}
+      {%- set p = states('sensor.electricity_meter_power_production') | float(none) -%}
+      {{ none if c is none or p is none else (c - p) | round(3) }}
+    device_class: power
+    state_class: measurement
+    unit_of_measurement: kW
+    device_id: null
+    additional_options:
+      availability: null
+- title: Stroomprijs advies
+  entities:
+  - sensor.stroomprijs_advies
+  options:
+    state: '{{ {''low'':''goedkoop'',''normal'':''normaal'',''high'':''duur''}.get(states(''sensor.zonneplan_current_tariff_group''), ''onbekend'') }}'
+    device_class: null
+    state_class: null
+    unit_of_measurement: null
+    device_id: null
+    additional_options:
+      availability: null
+- title: Stroomprijs advies tekst
+  entities:
+  - sensor.stroomprijs_advies_tekst
+  options:
+    state: |-
+      {% set known = ['low','normal','high'] %}
+      {% set cur = states('sensor.zonneplan_current_tariff_group') %}
+      {% set ns = namespace(h=0, g='', k=0) %}
+      {% for i in range(1, 9) %}
+      {% set g = states('sensor.zonneplan_forecast_tariff_group_' ~ i) %}
+      {% if g in known %}{% set ns.k = ns.k + 1 %}{% endif %}
+      {% if ns.h == 0 and g in known and g != cur %}{% set ns.h = i %}{% set ns.g = g %}{% endif %}
+      {% endfor %}
+      {% set t = (now().replace(minute=0, second=0, microsecond=0) + timedelta(hours=ns.h)).strftime('%H:%M') %}
+      {% set rest = ' De komende ' ~ ns.k ~ ' uur ' if ns.k > 0 else '' %}
+      {% if cur not in known %}Geen prijsinformatie beschikbaar.
+      {% elif cur == 'low' %}{% if ns.h == 0 %}Zet nu aan.{{ rest ~ 'blijft het goedkoop.' if rest }}{% elif ns.g == 'high' %}Zet nu aan. Na {{ t }} wordt het duur.{% else %}Zet nu aan. Na {{ t }} wordt het duurder.{% endif %}
+      {% elif cur == 'normal' %}{% if ns.h == 0 %}Prima moment.{{ rest ~ 'verandert er weinig.' if rest }}{% elif ns.g == 'low' %}Kan, maar vanaf {{ t }} is het goedkoper.{% else %}Nu nog doen, vanaf {{ t }} wordt het duur.{% endif %}
+      {% else %}{% if ns.h == 0 %}Wacht als het kan.{{ rest ~ 'blijft het duur.' if rest }}{% else %}Wacht tot {{ t }} als het kan.{% endif %}
+      {% endif %}
+    device_class: null
+    state_class: null
+    unit_of_measurement: null
+    device_id: null
+    additional_options:
+      availability: null
+- title: Stroomprijs teruglevering
+  entities:
+  - sensor.stroomprijs_teruglevering
+  options:
+    state: '{% set p = states(''sensor.zonneplan_current_quarter_hourly_electricity_tariff'') | float(0) %}{% if now() < as_datetime(''2027-01-01T00:00:00+01:00'') %}{{ p }}{% else %}{% set ns = namespace(p=none) %}{% for i in state_attr(''sensor.zonneplan_current_quarter_hourly_electricity_tariff'', ''forecast'') or [] %}{% if as_datetime(i.start_date) <= now() < as_datetime(i.end_date) and i.price_tax_excluded is defined %}{% set ns.p = i.price_tax_excluded.amount / 10000000 %}{% endif %}{% endfor %}{{ (ns.p if ns.p is not none else p) | round(5) }}{% endif %}'
+    device_class: null
+    state_class: measurement
+    unit_of_measurement: €/kWh
+    device_id: null
+    additional_options:
+      availability: null
+- title: Thuisbatterij laadtoestand grafiek
+  entities:
+  - sensor.thuisbatterij_laadtoestand_grafiek
+  options:
+    state: |-
+      {#- Home battery SoC for the Energie graph: mirrors sensor.thuisbatterij_laadtoestand (Victron, from 3 Dec) and exists before it does. -#}
+      {{ states('sensor.thuisbatterij_laadtoestand') | float(none) }}
+    device_class: battery
+    state_class: measurement
+    unit_of_measurement: '%'
+    device_id: null
+    additional_options:
+      availability: null
+- title: Thuisbatterij tijd
+  entities:
+  - sensor.thuisbatterij_tijd
+  options:
+    state: |-
+      {#- How long the home battery lasts at the current power. Discharging: the SmartShunt's time to go (counts down to its
+          10% floor, where ESS stops too), or SoC above 10% / power while it has none. Charging: what is still missing to 100%
+          (32 kWh) / charge power; the SmartShunt has no time to full. -#}
+      {%- set p = states('sensor.thuisbatterij_vermogen') | float(none) -%}
+      {%- set soc = states('sensor.thuisbatterij_laadtoestand') | float(none) -%}
+      {%- set ttg = states('sensor.smartshunt_500a_50mv_id_277_time_to_go') | float(none) -%}
+      {%- macro duur(s) -%}
+        {%- set m = (s / 60) | round(0) | int -%}
+        {%- if m < 60 -%}{{ [m, 1] | max }} min
+        {%- else -%}
+          {%- set m = ((m / 5) | round(0) | int) * 5 -%}
+          {%- set h = m // 60 -%}{%- set r = m % 60 -%}
+          {%- if m >= 600 -%}{{ (m / 60) | round(0) | int }} u{%- elif r == 0 -%}{{ h }} u{%- else -%}{{ h }} u {{ r }} min{%- endif -%}
+        {%- endif -%}
+      {%- endmacro -%}
+      {%- if p is none or soc is none -%}-
+      {%- elif p < -50 -%}
+        {%- if ttg is not none and 0 < ttg < 864000 -%}Leeg over {{ duur(ttg) }}
+        {%- elif soc > 10 -%}Leeg over {{ duur((soc - 10) / 100 * 32000 / -p * 3600) }}
+        {%- else -%}Leeg
+        {%- endif -%}
+      {%- elif p > 50 and soc < 99.5 -%}Vol over {{ duur((100 - soc) / 100 * 32000 / p * 3600) }}
+      {%- elif p > 50 -%}Vol
+      {%- else -%}In rust
+      {%- endif -%}
+    device_class: null
+    state_class: null
+    unit_of_measurement: null
+    device_id: null
+    additional_options:
+      availability: null
+- title: Ultraman foto
+  entities:
+  - image.ultraman_foto
+  options:
+    url: '{% set ids = {"standby-unplugged": "ce6b7273b5e92ddb4442e0b82a47469c", "standby-connected": "3775f30ca61958df9a643966102325f7", "heating-unplugged": "2bd1543523de33af4277631b3a8ce77a", "heating-connected": "1f99cf60a74c2b8e0089846094cbc8d6", "cooling-unplugged": "f2e4e960e23de31aa8042ffc9356e4dc", "cooling-connected": "75b11d02c9c03ea992b2cd9f9bac0eff"} %}{% set c = states(''climate.ultraman_climate'') %}{% set i = states(''sensor.ultraman_inside_temperature'') %}{% set o = states(''sensor.ultraman_outside_temperature'') %}{% set t = state_attr(''climate.ultraman_climate'', ''temperature'') | float(21) %}{% set ref = i if i | is_number else o %}{% if is_state(''switch.ultraman_defrost'', ''on'') %}{% set v = ''heating'' %}{% elif c not in [''off'', ''unknown'', ''unavailable''] %}{% if ref | is_number and ref | float > t + 0.5 %}{% set v = ''cooling'' %}{% elif ref | is_number and ref | float < t - 0.5 %}{% set v = ''heating'' %}{% else %}{% set v = ''cooling'' if o | is_number and o | float > t else ''heating'' %}{% endif %}{% else %}{% set v = ''standby'' %}{% endif %}{% set cab = states(''binary_sensor.ultraman_charge_cable'') %}{% set ch = states(''sensor.ultraman_charging'') %}{% set plug = ''connected'' if cab == ''on'' or (cab not in [''on'', ''off''] and ch in [''starting'', ''charging'', ''stopped'', ''complete'', ''no_power'']) else ''unplugged'' %}http://127.0.0.1:8123/api/image/serve/{{ ids[v ~ ''-'' ~ plug] }}/original'
+    verify_ssl: false
+    device_id: null
+    additional_options:
+      availability: null
+- title: Ultraman laadprijs
+  entities:
+  - sensor.ultraman_laadprijs
+  options:
+    state: '{% set f = state_attr(''sensor.zonneplan_current_quarter_hourly_electricity_tariff'', ''forecast'') or [] %}{% set lvl = states(''sensor.ultraman_battery_level'') | float(-1) %}{% set lim = states(''number.ultraman_charge_limit'') | float(80) %}{% set need = (lim - lvl) / 100 * 75 if lvl >= 0 else 0 %}{% set q = [[(need / 10 * 4) | round(0, ''ceil'') | int, 4] | max, 48] | min %}{% set n = now() %}{% set start = n - timedelta(minutes=n.minute % 15, seconds=n.second, microseconds=n.microsecond) %}{% set dl = n.replace(hour=7, minute=0, second=0, microsecond=0) %}{% set dl = dl + timedelta(days=1) if n >= dl else dl %}{% set ns = namespace(p=[], t=[], s=0, best=none, bi=0) %}{% for x in f %}{% set s = as_datetime(x.start_date) %}{% if s >= start and as_datetime(x.end_date) <= dl %}{% set ns.p = ns.p + [x.price_tax_included.amount / 10000000] %}{% set ns.t = ns.t + [s] %}{% endif %}{% endfor %}{% for i in range(ns.p | count) %}{% set ns.s = ns.s + ns.p[i] %}{% if i >= q %}{% set ns.s = ns.s - ns.p[i - q] %}{% endif %}{% if i >= q - 1 and (ns.best is none or ns.s < ns.best) %}{% set ns.best = ns.s %}{% set ns.bi = i - q + 1 %}{% endif %}{% endfor %}{% if need < 1 or not ns.p %}{{ none }}{% elif ns.best is none %}{{ (ns.p | sum / ns.p | count) | round(3) }}{% else %}{{ (ns.best / q) | round(3) }}{% endif %}'
+    device_class: null
+    state_class: null
+    unit_of_measurement: €/kWh
+    device_id: null
+    additional_options:
+      availability: null
+- title: Ultraman laadstart
+  entities:
+  - sensor.ultraman_laadstart
+  options:
+    state: '{% set f = state_attr(''sensor.zonneplan_current_quarter_hourly_electricity_tariff'', ''forecast'') or [] %}{% set lvl = states(''sensor.ultraman_battery_level'') | float(-1) %}{% set lim = states(''number.ultraman_charge_limit'') | float(80) %}{% set need = (lim - lvl) / 100 * 75 if lvl >= 0 else 0 %}{% set q = [[(need / 10 * 4) | round(0, ''ceil'') | int, 4] | max, 48] | min %}{% set n = now() %}{% set start = n - timedelta(minutes=n.minute % 15, seconds=n.second, microseconds=n.microsecond) %}{% set dl = n.replace(hour=7, minute=0, second=0, microsecond=0) %}{% set dl = dl + timedelta(days=1) if n >= dl else dl %}{% set ns = namespace(p=[], t=[], s=0, best=none, bi=0) %}{% for x in f %}{% set s = as_datetime(x.start_date) %}{% if s >= start and as_datetime(x.end_date) <= dl %}{% set ns.p = ns.p + [x.price_tax_included.amount / 10000000] %}{% set ns.t = ns.t + [s] %}{% endif %}{% endfor %}{% for i in range(ns.p | count) %}{% set ns.s = ns.s + ns.p[i] %}{% if i >= q %}{% set ns.s = ns.s - ns.p[i - q] %}{% endif %}{% if i >= q - 1 and (ns.best is none or ns.s < ns.best) %}{% set ns.best = ns.s %}{% set ns.bi = i - q + 1 %}{% endif %}{% endfor %}{% if need < 1 or not ns.t %}{{ none }}{% elif ns.best is none %}{{ ns.t[0].isoformat() }}{% else %}{{ ns.t[ns.bi].isoformat() }}{% endif %}'
+    device_class: timestamp
+    state_class: null
+    unit_of_measurement: null
+    device_id: null
+    additional_options:
+      availability: null
+- title: Ultraman op de oprit
+  entities:
+  - binary_sensor.ultraman_op_de_oprit
+  options:
+    state: |-
+      {% set d = distance('device_tracker.ultraman_location', 'zone.oprit') %}
+      {% if is_state('binary_sensor.ultraman_charge_cable', 'on') and is_state('binary_sensor.ultraman_located_at_home', 'on') %}on
+      {% elif d is number %}{{ 'on' if d * 1000 <= state_attr('zone.oprit', 'radius') | float(0) else 'off' }}
+      {% else %}{{ this.state if this is defined and this.state in ['on', 'off'] else 'off' }}{% endif %}
+    device_class: presence
+    device_id: null
+    additional_options:
+      availability: null
+      delay_on: null
+      delay_off: null
+- title: Vlag uithangen
+  entities:
+  - binary_sensor.vlag_uithangen
+  options:
+    state: |-
+      {#- Vlag uithangen (built 3 Dec 2026): on during the flag hours of a Dutch flag day (Rijksoverheid vlaginstructie,
+          the days the flag goes out on all government buildings): Koningsdag 27 Apr (26 Apr when the 27th is a Sunday),
+          4 May (half-mast 18:00 until sunset), 5 May, Veteranendag (last Saturday of June), 15 Aug (16 Aug when Sunday).
+          Hours: from 08:00 (or sunrise, if later) until sunset: never out between sunset and sunrise. -#}
+      {%- set t = now() -%}
+      {%- set up = is_state('sun.sun', 'above_horizon') -%}
+      {%- set ns = namespace(days=[]) -%}
+      {#- (month, day, days to the date in brackets when it falls on a Sunday) -#}
+      {%- for mo, da, move in [(4, 27, -1), (5, 5, 0), (8, 15, 1)] -%}
+        {%- set dt = t.replace(month=mo, day=da).date() -%}
+        {%- if move and dt.weekday() == 6 -%}{%- set dt = dt + timedelta(days=move) -%}{%- endif -%}
+        {%- set ns.days = ns.days + [dt] -%}
+      {%- endfor -%}
+      {%- set juni = t.replace(month=6, day=30).date() -%}
+      {%- set ns.days = ns.days + [juni - timedelta(days=(juni.weekday() - 5) % 7)] -%}
+      {%- set d = t.date() -%}
+      {{ up and ((d in ns.days and t.hour >= 8) or (d == t.replace(month=5, day=4).date() and t.hour >= 18)) }}
+    device_class: null
+    device_id: null
+    additional_options:
+      availability: null
+      delay_on: null
+      delay_off: null
+- title: Zon op Cube
+  entities:
+  - binary_sensor.zon_op_cube
+  options:
+    state: |-
+      {%- set az = state_attr('sun.sun', 'azimuth') | float(0) -%}
+      {%- set el = state_attr('sun.sun', 'elevation') | float(-90) -%}
+      {%- set start = states('input_number.zonwering_cube_start_azimut') | float(100) -%}
+      {%- set minh = states('input_number.zonwering_cube_min_hoogte') | float(20) -%}
+      {{ az >= start and el >= minh }}
+    device_class: null
+    device_id: null
+    additional_options:
+      availability: null
+      delay_on: null
+      delay_off: null
+- title: Zon op screens
+  entities:
+  - binary_sensor.zon_op_screens
+  options:
+    state: |-
+      {%- set az = state_attr('sun.sun', 'azimuth') | float(0) -%}
+      {%- set el = state_attr('sun.sun', 'elevation') | float(-90) -%}
+      {%- set start = states('input_number.zonwering_screens_start_azimut') | float(220) -%}
+      {%- set minh = states('input_number.zonwering_screens_min_hoogte') | float(5) -%}
+      {{ az >= start and el >= minh }}
+    device_class: null
+    device_id: null
+    additional_options:
+      availability: null
+      delay_on: null
+      delay_off: null
+- title: Zonkracht Buienradar
+  entities:
+  - sensor.zonkracht_buienradar
+  options:
+    state: |-
+      {%- set el = state_attr('sun.sun', 'elevation') | float(-90) -%}
+      {%- set ghi = states('sensor.irradiance') | float(none) -%}
+      {%- if ghi is none or el < 5 -%}0{%- else -%}
+      {%- set s = sin(el * pi / 180) -%}
+      {%- set cs = 1098 * s * e ** (-0.057 / s) -%}
+      {{- [ (ghi / cs * 100) | round(0) | int, 150 ] | min -}}
+      {%- endif -%}
+    device_class: null
+    state_class: measurement
+    unit_of_measurement: '%'
+    device_id: null
+    additional_options:
+      availability: |-
+        {%- set heeft = has_value('sensor.irradiance') -%}
+        {%- set leeftijd = ((now() - states.sensor.irradiance.last_reported).total_seconds()) if heeft else 99999 -%}
+        {{ heeft and leeftijd < 2400 }}
+- title: Zonkracht Cube
+  entities:
+  - sensor.zonkracht_cube
+  options:
+    state: |-
+      {%- set zk = states('sensor.zonkracht_buienradar') -%}
+      {{ zk }}
+    device_class: null
+    state_class: measurement
+    unit_of_measurement: '%'
+    device_id: null
+    additional_options:
+      availability: '{{ has_value(''sensor.zonkracht_buienradar'') }}'
+- title: Zonkracht screens
+  entities:
+  - sensor.zonkracht_screens
+  options:
+    state: |-
+      {%- set zk = states('sensor.zonkracht_buienradar') -%}
+      {{ zk }}
+    device_class: null
+    state_class: measurement
+    unit_of_measurement: '%'
+    device_id: null
+    additional_options:
+      availability: '{{ has_value(''sensor.zonkracht_buienradar'') }}'
+- title: Zonnepanelen vermogen
+  entities:
+  - sensor.zonnepanelen_vermogen
+  options:
+    state: |-
+      {#- Total solar power in W: GoodWe now, plus Victron after 3 Dec. -#}
+      {{ ((states('sensor.inverter_goodwe_power') | float(0)) + (states('sensor.zonnepanelen_victron_vermogen') | float(0))) | round(0) }}
+    device_class: power
+    state_class: measurement
+    unit_of_measurement: W
+    device_id: null
+    additional_options:
+      availability: null
+- title: Zonwering Cube gewenst
+  entities:
+  - binary_sensor.zonwering_cube_gewenst
+  options:
+    state: |-
+      {%- set zon_op = is_state('binary_sensor.zon_op_cube', 'on') -%}
+      {%- set zk = states('sensor.zonkracht_cube') | float(none) -%}
+      {%- set dr = states('input_number.zonwering_cube_zondrempel') | float(60) -%}
+      {%- set schaduw = is_state('binary_sensor.zonwering_schaduw_gewenst', 'on') -%}
+      {{ zon_op and zk is not none and zk >= dr and schaduw }}
+    device_class: null
+    device_id: null
+    additional_options:
+      availability: null
+      delay_on: null
+      delay_off: null
+- title: Zonwering cube
+  entities:
+  - number.zonwering_cube
+  options:
+    device_class: null
+    state: '{% set p = state_attr(''cover.cube'', ''current_position'') %}{{ p if p is number else none }}'
+    min: 0.0
+    max: 100.0
+    step: 1.0
+    unit_of_measurement: '%'
+    set_value:
+    - action: cover.set_cover_position
+      data:
+        position: '{{ value | int }}'
+      target:
+        entity_id: cover.cube
+    device_id: null
+    additional_options:
+      availability: null
+- title: Zonwering links
+  entities:
+  - number.zonwering_links
+  options:
+    device_class: null
+    state: '{% set p = state_attr(''cover.links'', ''current_position'') %}{{ 100 - p if p is number else none }}'
+    min: 0.0
+    max: 100.0
+    step: 1.0
+    unit_of_measurement: '%'
+    set_value:
+    - action: cover.set_cover_position
+      data:
+        position: '{{ 100 - (value | int) }}'
+      target:
+        entity_id: cover.links
+    device_id: null
+    additional_options:
+      availability: null
+- title: Zonwering rechts
+  entities:
+  - number.zonwering_rechts
+  options:
+    device_class: null
+    state: '{% set p = state_attr(''cover.rechts'', ''current_position'') %}{{ 100 - p if p is number else none }}'
+    min: 0.0
+    max: 100.0
+    step: 1.0
+    unit_of_measurement: '%'
+    set_value:
+    - action: cover.set_cover_position
+      data:
+        position: '{{ 100 - (value | int) }}'
+      target:
+        entity_id: cover.rechts
+    device_id: null
+    additional_options:
+      availability: null
+- title: Zonwering schaduw gewenst
+  entities:
+  - binary_sensor.zonwering_schaduw_gewenst
+  options:
+    state: |-
+      {%- set vmax = states('input_number.zonwering_verwachte_max_vandaag') | float(none) -%}
+      {%- set vdr = states('input_number.zonwering_verwachte_max_drempel') | float(20) -%}
+      {%- set woon = state_attr('climate.woonkamer', 'current_temperature') | float(none) -%}
+      {%- set wmax = states('input_number.zonwering_woonkamer_max') | float(23) -%}
+      {{ (vmax is not none and vmax >= vdr) or (woon is not none and woon >= wmax) }}
+    device_class: null
+    device_id: null
+    additional_options:
+      availability: null
+      delay_on: null
+      delay_off: null
+- title: Zonwering screens gewenst
+  entities:
+  - binary_sensor.zonwering_screens_gewenst
+  options:
+    state: |-
+      {%- set zon_op = is_state('binary_sensor.zon_op_screens', 'on') -%}
+      {%- set zk = states('sensor.zonkracht_screens') | float(none) -%}
+      {%- set dr = states('input_number.zonwering_screens_zondrempel') | float(60) -%}
+      {%- set schaduw = is_state('binary_sensor.zonwering_schaduw_gewenst', 'on') -%}
+      {{ zon_op and zk is not none and zk >= dr and schaduw }}
+    device_class: null
+    device_id: null
+    additional_options:
+      availability: null
+      delay_on: null
+      delay_off: null

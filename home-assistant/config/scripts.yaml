@@ -1,0 +1,996 @@
+sluit_zonwering:
+  alias: Sluit zonwering
+  sequence:
+  - device_id: f0d5026aa0da90f844e5da3100594bcc
+    domain: cover
+    entity_id: cover.cube
+    type: open
+  mode: single
+open_zonwering:
+  alias: Open alle zonwering
+  sequence:
+  - device_id: f0d5026aa0da90f844e5da3100594bcc
+    domain: cover
+    entity_id: cover.cube
+    type: close
+  - device_id: fa87ebb299930b99dbb48112d4ec37e3
+    domain: cover
+    entity_id: cover.links
+    type: open
+  - device_id: 80b0a882a249cc4ee639092bbc9c1eda
+    domain: cover
+    entity_id: cover.rechts
+    type: open
+  mode: single
+sluit_screens:
+  alias: Sluit screens
+  sequence:
+  - device_id: fa87ebb299930b99dbb48112d4ec37e3
+    domain: cover
+    entity_id: cover.links
+    type: close
+  - device_id: 80b0a882a249cc4ee639092bbc9c1eda
+    domain: cover
+    entity_id: cover.rechts
+    type: close
+  mode: single
+sluit_alle_zonwering:
+  alias: Sluit alle zonwering
+  sequence:
+  - device_id: f0d5026aa0da90f844e5da3100594bcc
+    domain: cover
+    entity_id: cover.cube
+    type: open
+  - device_id: fa87ebb299930b99dbb48112d4ec37e3
+    domain: cover
+    entity_id: cover.links
+    type: close
+  - device_id: 80b0a882a249cc4ee639092bbc9c1eda
+    domain: cover
+    entity_id: cover.rechts
+    type: close
+  mode: single
+experts_live_toggle:
+  alias: Experts Live 5 Years - toggle all
+  description: 'Stream Deck short press: if the main light is on, turns off the main
+    light, base light and all four WLED segments. Otherwise turns them all on and
+    applies the ''Microsoft-Logo'' preset.'
+  icon: mdi:led-strip-variant
+  mode: single
+  sequence:
+  - if:
+    - condition: state
+      entity_id: light.experts_live_5_years_main
+      state: 'on'
+    then:
+    - action: light.turn_off
+      target:
+        entity_id:
+        - light.experts_live_5_years_main
+        - light.experts_live_5_years
+        - light.experts_live_5_years_segment_1
+        - light.experts_live_5_years_segment_2
+        - light.experts_live_5_years_segment_3
+        - light.experts_live_5_years_segment_4
+    else:
+    - action: light.turn_on
+      target:
+        entity_id:
+        - light.experts_live_5_years_main
+        - light.experts_live_5_years
+        - light.experts_live_5_years_segment_1
+        - light.experts_live_5_years_segment_2
+        - light.experts_live_5_years_segment_3
+        - light.experts_live_5_years_segment_4
+    - delay:
+        milliseconds: 500
+    - action: select.select_option
+      target:
+        entity_id: select.experts_live_5_years_preset
+      data:
+        option: Microsoft-Logo
+muziek_woonkamer:
+  alias: Muziek woonkamer
+  description: Zet de Onkyo aan op PC en speelt een Spotify-playlist of podcast af
+    op de Chromecast Audio 'Onkyo' (via Spotcast). Meldt het in HA als iets misgaat.
+    Zet de Spotify-volume (Chromecast) op 100%; harder of zachter gaat via de Onkyo.
+  icon: mdi:music
+  mode: restart
+  fields:
+    playlist:
+      name: Playlist of podcast
+      description: Spotify URI (playlist of show)
+      required: true
+      example: spotify:playlist:<SPOTIFY_ID>
+      selector:
+        text: {}
+    shuffle:
+      name: Shuffle
+      description: Geshuffeld afspelen (uit voor podcasts)
+      default: true
+      selector:
+        boolean: {}
+    random:
+      name: Willekeurig begin
+      description: Begin bij een willekeurig nummer
+      default: true
+      selector:
+        boolean: {}
+  sequence:
+  - variables:
+      sp_shuffle: '{{ shuffle if shuffle is boolean else true }}'
+      sp_random: '{{ random if random is boolean else true }}'
+  - action: persistent_notification.dismiss
+    data:
+      notification_id: muziek_woonkamer
+  - action: media_player.turn_on
+    target:
+      entity_id: media_player.tx_nr809_2
+  - wait_template: '{{ is_state(''media_player.tx_nr809_2'', ''on'') }}'
+    timeout: 00:00:10
+    continue_on_timeout: true
+  - if:
+    - condition: template
+      value_template: '{{ not is_state(''media_player.tx_nr809_2'', ''on'') }}'
+    then:
+    - action: persistent_notification.create
+      data:
+        title: Muziek woonkamer
+        message: De Onkyo gaat niet aan. Staat hij op netstroom en is hij bereikbaar?
+        notification_id: muziek_woonkamer
+    - stop: De Onkyo gaat niet aan. Staat hij op netstroom en is hij bereikbaar?
+      error: true
+  - action: media_player.select_source
+    target:
+      entity_id: media_player.tx_nr809_2
+    data:
+      source: VIDEO6 ··· PC
+  - wait_template: '{{ state_attr(''media_player.tx_nr809_2'', ''source'') == ''VIDEO6
+      ··· PC'' }}'
+    timeout: 00:00:05
+    continue_on_timeout: true
+  - if:
+    - condition: template
+      value_template: '{{ not wait.completed }}'
+    then:
+    - action: media_player.select_source
+      target:
+        entity_id: media_player.tx_nr809_2
+      data:
+        source: VIDEO6 ··· PC
+    - wait_template: '{{ state_attr(''media_player.tx_nr809_2'', ''source'') == ''VIDEO6
+        ··· PC'' }}'
+      timeout: 00:00:05
+      continue_on_timeout: true
+    - if:
+      - condition: template
+        value_template: '{{ not wait.completed }}'
+      then:
+      - action: persistent_notification.create
+        data:
+          title: Muziek woonkamer
+          message: De Onkyo wil niet naar de ingang PC. Zet hem met de afstandsbediening
+            op PC.
+          notification_id: muziek_woonkamer
+      - stop: De Onkyo wil niet naar de ingang PC. Zet hem met de afstandsbediening
+          op PC.
+        error: true
+  - action: spotcast.play_media
+    data:
+      media_player:
+        entity_id: media_player.onkyo
+      spotify_uri: '{{ playlist }}'
+      data:
+        shuffle: '{{ sp_shuffle }}'
+        random: '{{ sp_random }}'
+  - wait_template: '{{ is_state(''media_player.onkyo'', ''playing'') }}'
+    timeout: 00:00:20
+    continue_on_timeout: true
+  - if:
+    - condition: template
+      value_template: '{{ not wait.completed }}'
+    then:
+    - action: persistent_notification.create
+      data:
+        title: Muziek woonkamer
+        message: Spotify start niet op de Onkyo. Kijk bij Instellingen > Apparaten
+          en diensten > Spotcast of de koppeling nog werkt.
+        notification_id: muziek_woonkamer
+    - stop: Spotify start niet op de Onkyo. Kijk bij Instellingen > Apparaten en diensten
+        > Spotcast of de koppeling nog werkt.
+      error: true
+  - action: media_player.volume_set
+    target:
+      entity_id: media_player.onkyo
+    data:
+      volume_level: 1
+    continue_on_error: true
+wandpaneel_knop_1:
+  alias: 'Knop 1: Standaard'
+  icon: mdi:lightbulb-on-outline
+  description: Fysieke knop 1 (van links) op de Shelly Wall Display XL in de woonkamer.
+    De legenda onderaan het Wandpaneel toont de naam na de dubbele punt.
+  mode: restart
+  sequence:
+  - action: scene.turn_on
+    target:
+      entity_id:
+      - scene.ha_woonkamer_standaard
+      - scene.begane_grond_standard
+    data:
+      transition: 3
+wandpaneel_knop_2:
+  alias: 'Knop 2: Helder'
+  icon: mdi:weather-sunny
+  description: Fysieke knop 2 (van links) op de Shelly Wall Display XL in de woonkamer.
+    De legenda onderaan het Wandpaneel toont de naam na de dubbele punt.
+  mode: restart
+  sequence:
+  - action: scene.turn_on
+    target:
+      entity_id:
+      - scene.woonkamer_helder
+      - scene.ha_woonkamer_helder
+    data:
+      transition: 3
+wandpaneel_knop_3:
+  alias: 'Knop 3: Eten'
+  icon: mdi:silverware-fork-knife
+  description: Fysieke knop 3 (van links) op de Shelly Wall Display XL in de woonkamer.
+    De legenda onderaan het Wandpaneel toont de naam na de dubbele punt.
+  mode: restart
+  sequence:
+  - action: scene.turn_on
+    target:
+      entity_id:
+      - scene.ha_woonkamer_eten
+wandpaneel_knop_4:
+  alias: 'Knop 4: Game night'
+  icon: mdi:dice-5-outline
+  description: Fysieke knop 4 (van links) op de Shelly Wall Display XL in de woonkamer.
+    De legenda onderaan het Wandpaneel toont de naam na de dubbele punt.
+  mode: restart
+  sequence:
+  - action: scene.turn_on
+    target:
+      entity_id:
+      - scene.ha_woonkamer_eten_duplicate
+muziek_uit:
+  alias: Muziek uit
+  icon: mdi:power
+  description: Stopt Spotify op de Chromecast Audio 'Onkyo' en zet de Onkyo-receiver
+    uit, maar alleen als die op de ingang PC staat (staat hij op TV, dan blijft hij
+    aan).
+  mode: single
+  sequence:
+  - action: media_player.media_pause
+    target:
+      entity_id: media_player.onkyo
+    continue_on_error: true
+  - action: media_player.turn_off
+    target:
+      entity_id: media_player.onkyo
+    continue_on_error: true
+  - if:
+    - condition: state
+      entity_id: media_player.tx_nr809_2
+      attribute: source
+      state: VIDEO6 ··· PC
+    then:
+    - action: media_player.turn_off
+      target:
+        entity_id: media_player.tx_nr809_2
+rookmelder_garage_melding:
+  alias: 'Rookmelder garage: melding'
+  description: 'Kritieke melding naar de iPhones van Koos en Partner (komt ook door
+    bij stil en Niet storen). De automatisering herhaalt hem elke minuut zolang er
+    rook is. Met Test aan: een enkele testmelding; raakt de sirene van de rookmelder
+    niet aan.'
+  icon: mdi:smoke-detector-alert
+  mode: queued
+  fields:
+    test:
+      name: Test
+      description: Testmelding sturen; de rookmelder gaat niet af
+      default: false
+      selector:
+        boolean: {}
+    sinds:
+      name: Sinds
+      description: Starttijd van het alarm (HH:MM), gevuld door de automatisering
+      selector:
+        text: {}
+    nummer:
+      name: Nummer
+      description: Hoeveelste melding, gevuld door de automatisering
+      selector:
+        number:
+          min: 1
+          max: 1000
+          mode: box
+  sequence:
+  - variables:
+      is_test: '{{ test is defined and test in [true, ''true'', ''on'', 1] }}'
+      sinds_t: '{{ sinds if sinds is defined and sinds else now().strftime(''%H:%M'')
+        }}'
+      nr: '{{ nummer | int(1) if nummer is defined else 1 }}'
+      offline: '{{ states(''binary_sensor.frient_a_s_smszb_120'') in [''unavailable'',
+        ''unknown''] }}'
+  - parallel:
+    - action: notify.mobile_app_koos_iphone
+      data:
+        title: '{{ ''TEST: '' if is_test else '''' }}Rook in de garage!'
+        message: '{% if is_test %}Testmelding van {{ now().strftime(''%H:%M'') }}.
+          Er is geen rook en de rookmelder gaat niet af. Bij echte rook komt deze
+          melding elke minuut terug tot de rook weg is.{% elif offline %}De rookmelder
+          in de garage meldde rook (sinds {{ sinds_t }}) en reageert nu niet meer.
+          Controleer de garage en bel 112 bij brand.{% else %}De rookmelder in de
+          garage gaat af (sinds {{ sinds_t }}{{ '', melding '' ~ nr if nr > 1 else
+          '''' }}). Controleer de garage en bel 112 bij brand.{% endif %}'
+        data:
+          tag: rookmelder-garage
+          group: rookmelder
+          push:
+            interruption-level: critical
+            sound:
+              name: default
+              critical: 1
+              volume: 1.0
+      continue_on_error: true
+    - action: notify.mobile_app_partner_s_iphone_17_pro_max
+      data:
+        title: '{{ ''TEST: '' if is_test else '''' }}Rook in de garage!'
+        message: '{% if is_test %}Testmelding van {{ now().strftime(''%H:%M'') }}.
+          Er is geen rook en de rookmelder gaat niet af. Bij echte rook komt deze
+          melding elke minuut terug tot de rook weg is.{% elif offline %}De rookmelder
+          in de garage meldde rook (sinds {{ sinds_t }}) en reageert nu niet meer.
+          Controleer de garage en bel 112 bij brand.{% else %}De rookmelder in de
+          garage gaat af (sinds {{ sinds_t }}{{ '', melding '' ~ nr if nr > 1 else
+          '''' }}). Controleer de garage en bel 112 bij brand.{% endif %}'
+        data:
+          tag: rookmelder-garage
+          group: rookmelder
+          push:
+            interruption-level: critical
+            sound:
+              name: default
+              critical: 1
+              volume: 1.0
+      continue_on_error: true
+ultraman_klimaat:
+  alias: 'Ultraman: klimaat'
+  description: 'Eén knop voor de auto. Staat klimaat of ontdooien aan: alles uit.
+    Anders: buiten onder 3 °C (buitensensor van de auto) ontdooien (maximaal, verwarmt
+    ook de cabine), anders het klimaat aan naar de ingestelde temperatuur.'
+  icon: mdi:car-defrost-front
+  mode: single
+  sequence:
+  - choose:
+    - conditions:
+      - condition: template
+        value_template: '{{ is_state(''switch.ultraman_defrost'', ''on'') or states(''climate.ultraman_climate'')
+          not in [''off'', ''unknown'', ''unavailable''] }}'
+      sequence:
+      - if:
+        - condition: state
+          entity_id: switch.ultraman_defrost
+          state: 'on'
+        then:
+        - action: switch.turn_off
+          target:
+            entity_id: switch.ultraman_defrost
+      - action: climate.turn_off
+        target:
+          entity_id: climate.ultraman_climate
+    - conditions:
+      - condition: template
+        value_template: '{{ states(''sensor.ultraman_outside_temperature'') | float(99)
+          < 3 }}'
+      sequence:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.ultraman_defrost
+    default:
+    - action: climate.turn_on
+      target:
+        entity_id: climate.ultraman_climate
+zonwering_uitvoeren:
+  alias: 'Zonwering: uitvoeren'
+  description: Voert een besluit van de zonwering uit. Beweegt de covers alleen als
+    'Zonwering automatisch (nieuw)' aan staat; anders alleen logboek (schaduwmodus).
+  icon: mdi:robot
+  fields:
+    cover:
+      name: Zonwering
+      description: screens of cube
+      required: true
+      selector:
+        select:
+          options:
+          - screens
+          - cube
+    actie:
+      name: Actie
+      required: true
+      selector:
+        select:
+          options:
+          - schaduw
+          - weg
+    reden:
+      name: Reden
+      required: false
+      selector:
+        text: {}
+  variables:
+    live: '{{ is_state(''input_boolean.zonwering_automatisch'', ''on'') }}'
+    naam: '{{ ''Screens'' if cover == ''screens'' else ''Cube'' }}'
+    bericht: '{%- set w = {''screens'': {''schaduw'': [''omlaag'', ''omlaag gaan''],
+      ''weg'': [''omhoog'', ''omhoog gaan'']}, ''cube'': {''schaduw'': [''uitgerold'',
+      ''uitrollen''], ''weg'': [''ingerold'', ''inrollen'']}}[cover][actie] -%}{{
+      (naam ~ '' '' ~ w[0] ~ '': '' ~ reden) if live else (naam ~ '' zou '' ~ w[1]
+      ~ '' (schaduwmodus): '' ~ reden) }}'
+  sequence:
+  - condition: template
+    value_template: '{{ cover in [''screens'', ''cube''] and actie in [''schaduw'',
+      ''weg''] }}'
+  - choose:
+    - conditions:
+      - condition: template
+        value_template: '{{ actie == ''schaduw'' }}'
+      sequence:
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.zonwering_{{ cover }}_neer_door_automaat
+      - action: counter.increment
+        target:
+          entity_id: counter.zonwering_{{ cover }}_omlaag_vandaag
+    default:
+    - action: input_boolean.turn_off
+      target:
+        entity_id: input_boolean.zonwering_{{ cover }}_neer_door_automaat
+  - action: input_datetime.set_datetime
+    target:
+      entity_id: input_datetime.zonwering_{{ cover }}_laatste_beweging
+    data:
+      timestamp: '{{ now().timestamp() }}'
+  - action: logbook.log
+    data:
+      name: Zonwering
+      message: '{{ bericht }}'
+      entity_id: input_boolean.zonwering_{{ cover }}_neer_door_automaat
+  - if:
+    - condition: state
+      entity_id: input_boolean.zonwering_automatisch
+      state: 'on'
+    then:
+    - choose:
+      - conditions:
+        - condition: template
+          value_template: '{{ cover == ''screens'' and actie == ''schaduw'' }}'
+        sequence:
+        - action: cover.close_cover
+          target:
+            entity_id: cover.screens
+          continue_on_error: true
+      - conditions:
+        - condition: template
+          value_template: '{{ cover == ''screens'' and actie == ''weg'' }}'
+        sequence:
+        - action: cover.open_cover
+          target:
+            entity_id: cover.screens
+          continue_on_error: true
+      - conditions:
+        - condition: template
+          value_template: '{{ cover == ''cube'' and actie == ''schaduw'' }}'
+        sequence:
+        - action: cover.open_cover
+          target:
+            entity_id: cover.cube
+          continue_on_error: true
+      - conditions:
+        - condition: template
+          value_template: '{{ cover == ''cube'' and actie == ''weg'' }}'
+        sequence:
+        - action: cover.close_cover
+          target:
+            entity_id: cover.cube
+          continue_on_error: true
+  mode: queued
+  max: 10
+zonwering_evalueren:
+  alias: 'Zonwering: evalueren'
+  description: 'Bepaalt per cover wat de zonwering zou moeten doen en waarom (status),
+    en geeft bewegingen door aan ''Zonwering: uitvoeren''.'
+  icon: mdi:head-cog-outline
+  fields:
+    cover:
+      name: Zonwering
+      description: screens of cube
+      required: true
+      selector:
+        select:
+          options:
+          - screens
+          - cube
+  variables:
+    besluit: '{%- set live = is_state(''input_boolean.zonwering_automatisch'', ''on'')
+      -%}
+
+      {%- if cover == ''screens'' -%}
+
+      {%- set l = state_attr(''cover.links'', ''current_position'') -%}
+
+      {%- set r = state_attr(''cover.rechts'', ''current_position'') -%}
+
+      {%- if states(''cover.links'') in [''unavailable'', ''unknown''] or states(''cover.rechts'')
+      in [''unavailable'', ''unknown''] or l is none or r is none -%}
+
+      {%- set pos = ''onbekend'' -%}{%- set pct = 0 -%}
+
+      {%- elif l == 100 and r == 100 -%}{%- set pos = ''omhoog'' -%}{%- set pct =
+      100 -%}
+
+      {%- elif l == 0 and r == 0 -%}{%- set pos = ''omlaag'' -%}{%- set pct = 0 -%}
+
+      {%- else -%}{%- set pos = ''tussen'' -%}{%- set pct = ((l + r) / 2) | round(0)
+      -%}
+
+      {%- endif -%}
+
+      {%- else -%}
+
+      {%- set p = state_attr(''cover.cube'', ''current_position'') -%}
+
+      {%- if states(''cover.cube'') in [''unavailable'', ''unknown''] or p is none
+      -%}{%- set pos = ''onbekend'' -%}{%- set pct = 0 -%}
+
+      {%- elif p == 0 -%}{%- set pos = ''omhoog'' -%}{%- set pct = 0 -%}
+
+      {%- elif p == 100 -%}{%- set pos = ''omlaag'' -%}{%- set pct = 100 -%}
+
+      {%- else -%}{%- set pos = ''tussen'' -%}{%- set pct = p -%}
+
+      {%- endif -%}
+
+      {%- endif -%}
+
+      {%- set zon_op = is_state(''binary_sensor.zon_op_'' ~ cover, ''on'') -%}
+
+      {%- set zonkracht = states(''sensor.zonkracht_'' ~ cover) | float(none) -%}
+
+      {%- set drempel = states(''input_number.zonwering_'' ~ cover ~ ''_zondrempel'')
+      | float(60) -%}
+
+      {%- set schaduw = is_state(''binary_sensor.zonwering_schaduw_gewenst'', ''on'')
+      -%}
+
+      {%- set vmax = states(''input_number.zonwering_verwachte_max_vandaag'') | float(none)
+      -%}
+
+      {%- set vmax_drempel = states(''input_number.zonwering_verwachte_max_drempel'')
+      | float(20) -%}
+
+      {%- set woon = state_attr(''climate.woonkamer'', ''current_temperature'') |
+      float(none) -%}
+
+      {%- set woon_max = states(''input_number.zonwering_woonkamer_max'') | float(23)
+      -%}
+
+      {%- set g = ''binary_sensor.zonwering_'' ~ cover ~ ''_gewenst'' -%}
+
+      {%- set gewenst = is_state(g, ''on'') -%}
+
+      {%- set gewenst_min = ((now() - (expand(g) | first).last_changed).total_seconds()
+      / 60) | int -%}
+
+      {%- set ts = state_attr(''input_datetime.zonwering_'' ~ cover ~ ''_laatste_beweging'',
+      ''timestamp'') -%}
+
+      {%- set sinds_beweging = (((now().timestamp() - ts) / 60) | int) if ts is not
+      none else 9999 -%}
+
+      {%- set flag = is_state(''input_boolean.zonwering_'' ~ cover ~ ''_neer_door_automaat'',
+      ''on'') -%}
+
+      {%- set handen_af = is_state(''input_boolean.zonwering_'' ~ cover ~ ''_handen_af'',
+      ''on'') -%}
+
+      {%- set aantal = states(''counter.zonwering_'' ~ cover ~ ''_omlaag_vandaag'')
+      | int(0) -%}
+
+      {%- set v_omlaag = states(''input_number.zonwering_vertraging_omlaag'') | float(15)
+      -%}
+
+      {%- set v_omhoog = states(''input_number.zonwering_vertraging_omhoog'') | float(45)
+      -%}
+
+      {%- set min_tussen = states(''input_number.zonwering_minimaal_tussen_bewegingen'')
+      | float(60) -%}
+
+      {%- set max_dag = states(''input_number.zonwering_max_omlaag_per_dag'') | int(3)
+      -%}
+
+      {%- macro nl(x) -%}{%- set r = (x | float(0)) | round(1) -%}{{ (r | int) if
+      r == (r | int) else (r | string | replace(''.'', '','')) }}{%- endmacro -%}
+
+      {%- set scr = cover == ''screens'' -%}
+
+      {%- set neer = ''Omlaag'' if scr else ''Uitgerold'' -%}
+
+      {%- set op = ''Omhoog'' if scr else ''Ingerold'' -%}
+
+      {%- set zk = zonkracht | int(0) -%}
+
+      {%- set temp = (nl(vmax) ~ ''° verwacht'') if (vmax is not none and vmax >=
+      vmax_drempel) else (''woonkamer '' ~ nl(woon) ~ ''°'') -%}
+
+      {%- set why = (''zon op gevel'' if scr else ''zon op de Cube'') ~ '' ('' ~ zk
+      ~ '' %), '' ~ temp -%}
+
+      {%- if not zon_op -%}{%- set why_not = ''zon niet op de gevel'' if scr else
+      ''zon niet op de Cube'' -%}
+
+      {%- elif zonkracht is none -%}{%- set why_not = ''zonkracht onbekend'' -%}
+
+      {%- elif zonkracht < drempel -%}{%- set why_not = ''te weinig zon ('' ~ zk ~
+      '' % van '' ~ (drempel | int) ~ '' %)'' -%}
+
+      {%- elif not schaduw -%}{%- set why_not = ''geen schaduw nodig ('' ~ (nl(vmax)
+      if vmax is not none else ''?'') ~ ''° verwacht, woonkamer '' ~ (nl(woon) if
+      woon is not none else ''?'') ~ ''°)'' -%}
+
+      {%- else -%}{%- set why_not = ''voorwaarden net veranderd'' -%}
+
+      {%- endif -%}
+
+      {%- set actie = ''geen'' -%}{%- set reden = '''' -%}
+
+      {%- if pos == ''onbekend'' -%}{%- set status = ''Niet bereikbaar'' -%}
+
+      {%- elif pos == ''tussen'' -%}{%- set status = ''Handmatig ('' ~ (pct | int)
+      ~ '' %): automaat doet niets'' -%}
+
+      {%- elif flag -%}
+
+      {%- if not zon_op -%}{%- set actie = ''weg'' -%}{%- set reden = ''zon niet meer
+      op '' ~ (''de gevel'' if scr else ''de Cube'') -%}{%- set status = op ~ '':
+      '' ~ reden -%}
+
+      {%- elif not gewenst and gewenst_min >= v_omhoog and sinds_beweging >= min_tussen
+      -%}{%- set actie = ''weg'' -%}{%- set reden = why_not -%}{%- set status = op
+      ~ '': '' ~ reden -%}
+
+      {%- elif not gewenst -%}{%- set wacht = (''al '' ~ gewenst_min ~ '' van '' ~
+      (v_omhoog | int) ~ '' min'') if gewenst_min < v_omhoog else (''laatste beweging
+      '' ~ sinds_beweging ~ '' min geleden'') -%}{%- set status = neer ~ '', wacht
+      op '' ~ (op | lower) ~ '': '' ~ why_not ~ '' ('' ~ wacht ~ '')'' -%}
+
+      {%- else -%}{%- set status = neer ~ '': '' ~ why -%}
+
+      {%- endif -%}
+
+      {%- elif handen_af -%}{%- set status = ''Handmatig bewogen: automaat wacht tot
+      morgen'' -%}
+
+      {%- elif live and pos == ''omlaag'' -%}{%- set status = (''Dicht gezet door
+      jou'' if scr else ''Uitgerold door jou'') ~ '': automaat doet niets'' -%}
+
+      {%- elif not gewenst -%}{%- set status = (''Open: '' if scr else ''Ingerold:
+      '') ~ why_not -%}
+
+      {%- elif gewenst_min < v_omlaag -%}{%- set status = ''Wacht: zon al '' ~ gewenst_min
+      ~ '' van '' ~ (v_omlaag | int) ~ '' min'' -%}
+
+      {%- elif sinds_beweging < min_tussen -%}{%- set status = ''Wacht: laatste beweging
+      '' ~ sinds_beweging ~ '' min geleden'' -%}
+
+      {%- elif aantal >= max_dag -%}{%- set status = ''Vandaag al '' ~ aantal ~ ''
+      keer '' ~ (''omlaag'' if scr else ''uitgerold'') ~ '': automaat wacht tot morgen''
+      -%}
+
+      {%- else -%}{%- set actie = ''schaduw'' -%}{%- set reden = why -%}{%- set status
+      = neer ~ '': '' ~ why -%}
+
+      {%- endif -%}
+
+      {%- set status = ('''' if live else ''Schaduwmodus: '') ~ status -%}
+
+      {{ {''actie'': actie, ''reden'': reden, ''status'': status[:255]} | to_json
+      }}'
+  sequence:
+  - action: input_text.set_value
+    target:
+      entity_id: input_text.zonwering_{{ cover }}_status
+    data:
+      value: '{{ besluit.status }}'
+  - if:
+    - condition: template
+      value_template: '{{ besluit.actie != ''geen'' }}'
+    then:
+    - action: script.zonwering_uitvoeren
+      data:
+        cover: '{{ cover }}'
+        actie: '{{ besluit.actie }}'
+        reden: '{{ besluit.reden }}'
+  mode: queued
+  max: 10
+bewegingssensor_bijwerken:
+  alias: 'Bewegingssensor: bijwerken'
+  description: Leest de regel van een Hue-bewegingssensor van Hue Bridge 1, schuift
+    de tijdsloten mee met zonsopkomst en zonsondergang, past 'Laat op' toe op het
+    nachtslot en schrijft de regel alleen terug als er iets verandert.
+  icon: mdi:motion-sensor
+  fields:
+    sensor:
+      name: Sensor
+      required: true
+      selector:
+        select:
+          options:
+          - entree
+          - toilet
+          - garage
+    id_override:
+      name: Andere regel-id (alleen voor tests)
+      required: false
+      advanced: true
+      selector:
+        text: {}
+  variables:
+    kaart:
+      entree:
+        id: aa31cbd6-3f3c-4192-9f1f-2f33c451a5a9
+        naam: Entree
+        fasen:
+        - ochtend
+        - dag
+        - avond
+        - laat
+        aantal: 5
+      toilet:
+        id: a4e30d82-7b55-4ef7-99eb-ab85bfa68f5a
+        naam: Toilet
+        fasen:
+        - ochtend
+        - dag
+        - avond
+        aantal: 4
+      garage:
+        id: 5ee9d64c-51c2-4bfc-bb0d-7bfb33bf6294
+        naam: Garage
+        fasen: []
+        aantal: 4
+    p: '{{ kaart[sensor] }}'
+    bid: '{{ id_override if (id_override is defined and id_override) else p.id }}'
+  sequence:
+  - action: rest_command.hue_bridge1_get
+    data:
+      id: '{{ bid }}'
+    response_variable: antw
+    continue_on_error: true
+  - if:
+    - condition: template
+      value_template: '{{ antw is not defined or antw.status != 200 }}'
+    then:
+    - action: input_text.set_value
+      target:
+        entity_id: input_text.bewegingssensor_{{ sensor }}_status
+      data:
+        value: Bridge niet bereikbaar{{ (' (HTTP ' ~ antw.status ~ ')') if antw is
+          defined else '' }} om {{ now().strftime('%H:%M') }}
+    - stop: Bridge niet bereikbaar
+  - variables:
+      cur: '
+
+        {%- set c = antw.content if antw.content is mapping else {} -%}
+
+        {%- set d = c.get(''data'') if (c.get(''data'') is sequence and c.get(''data'')
+        is not string) else [] -%}
+
+        {%- set eerste = d[0] if (d | count > 0 and d[0] is mapping) else {} -%}
+
+        {{ eerste.get(''configuration'') if eerste.get(''configuration'') is mapping
+        else {} }}
+
+        '
+      fasen: '{{ p.fasen }}'
+      aantal: '{{ p.aantal }}'
+      laat_op: '{{ is_state(''input_boolean.laat_op'', ''on'') }}'
+      nachttekst: '{{ states(''input_text.bewegingssensor_'' ~ sensor ~ ''_nachtscene'')
+        }}'
+      geruild: '{{ nachttekst.startswith(''json1:'') }}'
+      bewaard: '{%- if nachttekst.startswith((''json0:'', ''json1:'')) -%}{{ nachttekst[6:]
+        | from_json }}{%- elif nachttekst.startswith(''json:'') -%}{{ nachttekst[5:]
+        | from_json }}{%- else -%}{{ none }}{%- endif -%}'
+      minuten: "\n{%- set nw = namespace(d={}) -%}\n{%- for f in ['ochtend', 'dag',
+        'avond', 'laat'] -%}\n  {%- set wi = state_attr('input_datetime.bewegingssensoren_'
+        ~ f ~ '_winter', 'timestamp') -%}\n  {%- set zo = state_attr('input_datetime.bewegingssensoren_'
+        ~ f ~ '_zomer', 'timestamp') -%}\n  {%- set nw.d = dict(nw.d, **{f: [((wi
+        // 60) | int) if wi is number else none, ((zo // 60) | int) if zo is number
+        else none]}) -%}\n{%- endfor -%}\n{%- set w = nw.d -%}\n{%- set r = as_local(as_datetime(state_attr('sun.sun',
+        'next_rising'))) -%}\n{%- set s = as_local(as_datetime(state_attr('sun.sun',
+        'next_setting'))) -%}\n{%- set op = r.hour * 60 + r.minute + r.second / 60
+        -%}\n{%- set onder = s.hour * 60 + s.minute + s.second / 60 -%}\n\n{%- set
+        tr = [[(526 - op) / 209, 0] | max, 1] | min -%}\n{%- set ts = [[(onder - 987)
+        / 335, 0] | max, 1] | min -%}\n{%- set nt = namespace(d={}) -%}\n{%- for f,
+        wz in w.items() -%}\n  {%- if wz[0] is number and wz[1] is number -%}\n    {%-
+        set t = tr if f in ['ochtend', 'dag'] else ts -%}\n    {%- set nt.d = dict(nt.d,
+        **{f: (wz[0] + t * (wz[1] - wz[0])) | round(0) | int}) -%}\n  {%- endif -%}\n{%-
+        endfor -%}\n{{ nt.d }}\n"
+      besluit: "\n{%- set nieuwe_vorm = cur is mapping and 'motion' in cur -%}\n{%-
+        set basis = (cur.get('motion') if nieuwe_vorm else cur) if cur is mapping
+        else {} -%}\n{%- set basis = basis if basis is mapping else {} -%}\n{%- set
+        wanneer = basis.get('when') if basis.get('when') is mapping else {} -%}\n{%-
+        set slots = wanneer.get('timeslots') if (wanneer.get('timeslots') is sequence
+        and wanneer.get('timeslots') is not string) else [] -%}\n{%- set nul = {'type':
+        'time', 'time': {'hour': 0, 'minute': 0}} -%}\n{%- set nv = namespace(ok=(aantal
+        > 0 and slots | count == aantal)) -%}\n{%- for sl in slots -%}\n  {%- set
+        st = sl.get('start_time') if sl is mapping else none -%}\n  {%- if not (st
+        is mapping and st.get('type') == 'time' and st.get('time') is mapping and
+        sl.get('on_motion') is mapping) -%}\n    {%- set nv.ok = false -%}\n  {%-
+        endif -%}\n{%- endfor -%}\n{%- if nv.ok and slots[0].start_time != nul -%}{%-
+        set nv.ok = false -%}{%- endif -%}\n{%- if not nv.ok -%}\n{{ {'ok': false,
+        'reden': 'Niet bijgewerkt: slots in de Hue-app veranderd (' ~ (slots | count)
+        ~ ' slots)', 'cfg': none, 'wijzig': false, 'tijden': '', 'opslaan': ''} }}\n{%-
+        elif fasen | reject('in', minuten) | list | count > 0 -%}\n{{ {'ok': false,
+        'reden': 'Niet bijgewerkt: tijd-helper ontbreekt (' ~ (fasen | reject('in',
+        minuten) | join(', ')) ~ ')', 'cfg': none, 'wijzig': false, 'tijden': '',
+        'opslaan': ''} }}\n{%- else -%}\n  {%- set ns = namespace(starts=[0], tijden=[],
+        oplopend=true, lijst=[]) -%}\n  {%- for i in range(1, slots | count) -%}\n
+        \   {%- if i <= fasen | count -%}\n      {%- set m = minuten[fasen[i - 1]]
+        -%}\n    {%- else -%}\n      {%- set m = slots[i].start_time.time.get('hour',
+        0) * 60 + slots[i].start_time.time.get('minute', 0) -%}\n    {%- endif -%}\n
+        \   {%- if m <= ns.starts[-1] or m >= 1440 -%}{%- set ns.oplopend = false
+        -%}{%- endif -%}\n    {%- set ns.starts = ns.starts + [m] -%}\n    {%- set
+        ns.tijden = ns.tijden + ['%02d:%02d' | format(m // 60, m % 60)] -%}\n  {%-
+        endfor -%}\n  {%- if not ns.oplopend -%}\n{{ {'ok': false, 'reden': 'Niet
+        bijgewerkt: tijden kloppen niet (' ~ ns.tijden | join(', ') ~ ')', 'cfg':
+        none, 'wijzig': false, 'tijden': ns.tijden | join(', '), 'opslaan': ''} }}\n
+        \ {%- else -%}\n    {%- set nacht = slots[0].on_motion -%}\n    {%- set laatste
+        = slots[-1].on_motion -%}\n    {%- set normaal = bewaard if (geruild and bewaard)
+        else nacht -%}\n    {%- set gewenst = laatste if laat_op else normaal -%}\n
+        \   {%- for i in range(slots | count) -%}\n      {%- set st = {'type': 'time',
+        'time': {'hour': ns.starts[i] // 60, 'minute': ns.starts[i] % 60}} -%}\n      {%-
+        set s2 = dict(slots[i], start_time=st) -%}\n      {%- if i == 0 -%}{%- set
+        s2 = dict(s2, on_motion=gewenst) -%}{%- endif -%}\n      {%- set ns.lijst
+        = ns.lijst + [s2] -%}\n    {%- endfor -%}\n    {%- if nieuwe_vorm -%}\n      {%-
+        set cfg = dict(cur, motion=dict(cur.motion, when=dict(cur.motion.when, timeslots=ns.lijst)))
+        -%}\n    {%- else -%}\n      {%- set cfg = dict(cur, when=dict(cur.when, timeslots=ns.lijst))
+        -%}\n    {%- endif -%}\n{{ {'ok': true, 'reden': '', 'cfg': cfg, 'wijzig':
+        cfg != cur, 'tijden': ns.tijden | join(', '), 'opslaan': ('json1:' if laat_op
+        else 'json0:') ~ (normaal | to_json)} }}\n  {%- endif -%}\n{%- endif -%}\n"
+  - choose:
+    - conditions:
+      - condition: template
+        value_template: '{{ besluit.ok and besluit.wijzig }}'
+      sequence:
+      - action: rest_command.hue_bridge1_put
+        data:
+          id: '{{ bid }}'
+          cfg: '{{ besluit.cfg }}'
+        response_variable: put
+        continue_on_error: true
+      - if:
+        - condition: template
+          value_template: '{{ put is defined and put.status == 200 and (put.content.errors
+            | default([]) | count) == 0 }}'
+        then:
+        - if:
+          - condition: template
+            value_template: '{{ besluit.opslaan and besluit.opslaan != nachttekst
+              }}'
+          then:
+          - action: input_text.set_value
+            target:
+              entity_id: input_text.bewegingssensor_{{ sensor }}_nachtscene
+            data:
+              value: '{{ besluit.opslaan }}'
+            continue_on_error: true
+        - action: input_text.set_value
+          target:
+            entity_id: input_text.bewegingssensor_{{ sensor }}_status
+          data:
+            value: 'Bijgewerkt {{ now().strftime(''%H:%M'') }}: {{ besluit.tijden
+              }}{{ '', nacht helder (laat op)'' if laat_op else '''' }}'
+        - action: logbook.log
+          data:
+            name: Bewegingssensoren
+            entity_id: input_text.bewegingssensor_{{ sensor }}_status
+            message: '{{ p.naam }}: tijdsloten {{ besluit.tijden }}{{ '', nacht helder
+              (laat op)'' if laat_op else '''' }}'
+        else:
+        - action: input_text.set_value
+          target:
+            entity_id: input_text.bewegingssensor_{{ sensor }}_status
+          data:
+            value: Schrijven mislukt{{ (' (HTTP ' ~ put.status ~ ')') if put is defined
+              else '' }} om {{ now().strftime('%H:%M') }}
+    - conditions:
+      - condition: template
+        value_template: '{{ besluit.ok }}'
+      sequence:
+      - if:
+        - condition: template
+          value_template: '{{ besluit.opslaan and besluit.opslaan != nachttekst }}'
+        then:
+        - action: input_text.set_value
+          target:
+            entity_id: input_text.bewegingssensor_{{ sensor }}_nachtscene
+          data:
+            value: '{{ besluit.opslaan }}'
+          continue_on_error: true
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.bewegingssensor_{{ sensor }}_status
+        data:
+          value: 'Gecontroleerd {{ now().strftime(''%H:%M'') }}: {{ besluit.tijden
+            }}{{ '', nacht helder (laat op)'' if laat_op else '''' }}'
+    default:
+    - action: input_text.set_value
+      target:
+        entity_id: input_text.bewegingssensor_{{ sensor }}_status
+      data:
+        value: '{{ besluit.reden }}'
+  mode: queued
+  max: 10
+  max_exceeded: silent
+wandpaneel_helderheid_bijwerken:
+  alias: 'Wandpaneel: helderheid bijwerken'
+  icon: mdi:brightness-6
+  description: 'Zet de helderheid van het wandpaneel geleidelijk (in ongeveer een
+    seconde) naar het doel: 100% overdag (zon boven -4 graden, dus vanaf ongeveer
+    een half uur voor zonsopkomst tot een half uur na zonsondergang), anders 70%,
+    of de meegegeven waarde. Doet niets als het scherm uit staat (niveau 0): een helderheid
+    zetten zou het scherm dan aanzetten. Via rest_command.wandpaneel_ui_config / _helderheid
+    (rest_commands/wandpaneel.yaml).'
+  mode: restart
+  fields:
+    level:
+      name: Helderheid
+      description: Leeg = 100 overdag, 70 als het donker is.
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: '%'
+    duur:
+      name: Duur
+      description: Seconden voor de overgang (standaard 1).
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 10
+          step: 0.5
+          unit_of_measurement: s
+  sequence:
+  - variables:
+      doel: '{{ level | int if level is defined and level not in [none, ''''] else
+        (100 if state_attr(''sun.sun'', ''elevation'') | float(0) > -4 else 70) }}'
+      seconden: '{{ duur | float(1) if duur is defined and duur not in [none, '''']
+        else 1 }}'
+  - action: rest_command.wandpaneel_ui_config
+    response_variable: cfg
+    continue_on_error: true
+  - variables:
+      nu: '{{ cfg.content.brightness.level | int(0) if cfg is defined and cfg.status
+        == 200 and cfg.content is mapping else 0 }}'
+  - condition: template
+    value_template: '{{ nu > 0 and nu != doel }}'
+  - variables:
+      stappen: '{% set n = [((seconden * 8) | round | int), 1] | max %}{% set ns =
+        namespace(l=[]) %}{% for i in range(1, n + 1) %}{% set ns.l = ns.l + [(nu
+        + (doel - nu) * i / n) | round | int] %}{% endfor %}{{ ns.l }}'
+  - repeat:
+      for_each: '{{ stappen }}'
+      sequence:
+      - action: rest_command.wandpaneel_helderheid
+        data:
+          level: '{{ repeat.item }}'
+        continue_on_error: true
+      - delay:
+          milliseconds: '{{ ((seconden * 1000 / (stappen | count)) - 60) | int if
+            (seconden * 1000 / (stappen | count)) > 60 else 0 }}'

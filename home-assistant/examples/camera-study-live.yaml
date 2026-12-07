@@ -1,0 +1,12 @@
+# Register /local/house/world/camera-card.js?v=29 as a JavaScript module resource.
+# Replace the example IDs below with your covers from Developer Tools > States.
+type: custom:house-camera-card
+view: sun-shades
+lighting: day
+shades:
+  links: cover.replace_with_left_screen
+  rechts: cover.replace_with_right_screen
+  cube: cover.replace_with_cube_shade
+# Each cover maps 0 to closed, 100 to open, and intermediate positions to part.
+# If a device reports the opposite direction, use this format for its entry:
+#   cube: {entity: cover.your_cube, invert: true}

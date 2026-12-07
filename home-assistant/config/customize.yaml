@@ -1,0 +1,24 @@
+script.new_script_5:
+  friendly_name: Uit
+  entity_picture: /local/evohome/off_blue.png
+script.new_script:
+  friendly_name: Afwezig
+  entity_picture: /local/evohome/away_action_blue.png
+script.new_script_2:
+  friendly_name: Eco
+  entity_picture: /local/evohome/eco_blue.png
+script.new_script_6:
+  friendly_name: Vrije dag
+  entity_picture: /local/evohome/home_blue.png
+script.new_script_4:
+  friendly_name: Thuiswerkdag
+  entity_picture: /local/evohome/custom_blue.png
+script.new_script_3:
+  friendly_name: Schema
+  entity_picture: /local/evohome/reset.png
+sensor.avri_papier:
+  icon: mdi:newspaper-variant-outline
+sensor.avri_gft:
+  icon: mdi:food-apple-outline
+sensor.avri_pmd:
+  icon: mdi:bottle-soda-classic-outline

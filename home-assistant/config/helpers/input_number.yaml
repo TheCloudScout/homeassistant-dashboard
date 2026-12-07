@@ -1,0 +1,121 @@
+# UI helpers, in configuration.yaml format.
+input_number:
+  sneeuw_max_temperatuur:
+    name: Sneeuw max temperatuur
+    min: -3.0
+    max: 3.0
+    step: 0.5
+    mode: slider
+    unit_of_measurement: °C
+    icon: mdi:thermometer-snowflake
+  sneeuw_min_kans:
+    name: Sneeuw min kans
+    min: 0.0
+    max: 100.0
+    step: 5.0
+    mode: slider
+    unit_of_measurement: '%'
+    icon: mdi:snowflake-alert
+  zonwering_cube_min_hoogte:
+    name: Zonwering Cube min hoogte
+    min: 0.0
+    max: 60.0
+    step: 1.0
+    mode: slider
+    icon: mdi:angle-acute
+    unit_of_measurement: °
+  zonwering_cube_start_azimut:
+    name: Zonwering Cube start azimut
+    min: 0.0
+    max: 360.0
+    step: 5.0
+    mode: slider
+    icon: mdi:compass-outline
+    unit_of_measurement: °
+  zonwering_cube_zondrempel:
+    name: Zonwering Cube zondrempel
+    min: 0.0
+    max: 100.0
+    step: 5.0
+    mode: slider
+    icon: mdi:white-balance-sunny
+    unit_of_measurement: '%'
+  zonwering_max_omlaag_per_dag:
+    name: Zonwering max omlaag per dag
+    min: 1.0
+    max: 10.0
+    step: 1.0
+    mode: slider
+    icon: mdi:counter
+  zonwering_minimaal_tussen_bewegingen:
+    name: Zonwering minimaal tussen bewegingen
+    min: 0.0
+    max: 180.0
+    step: 5.0
+    mode: slider
+    icon: mdi:timer-lock-outline
+    unit_of_measurement: min
+  zonwering_screens_min_hoogte:
+    name: Zonwering screens min hoogte
+    min: 0.0
+    max: 45.0
+    step: 1.0
+    mode: slider
+    icon: mdi:angle-acute
+    unit_of_measurement: °
+  zonwering_screens_start_azimut:
+    name: Zonwering screens start azimut
+    min: 0.0
+    max: 360.0
+    step: 5.0
+    mode: slider
+    icon: mdi:compass-outline
+    unit_of_measurement: °
+  zonwering_screens_zondrempel:
+    name: Zonwering screens zondrempel
+    min: 0.0
+    max: 100.0
+    step: 5.0
+    mode: slider
+    icon: mdi:white-balance-sunny
+    unit_of_measurement: '%'
+  zonwering_vertraging_omhoog:
+    name: Zonwering vertraging omhoog
+    min: 0.0
+    max: 120.0
+    step: 5.0
+    mode: slider
+    icon: mdi:timer-sand
+    unit_of_measurement: min
+  zonwering_vertraging_omlaag:
+    name: Zonwering vertraging omlaag
+    min: 0.0
+    max: 60.0
+    step: 5.0
+    mode: slider
+    icon: mdi:timer-sand
+    unit_of_measurement: min
+  zonwering_verwachte_max_drempel:
+    name: Zonwering verwachte max drempel
+    min: 10.0
+    max: 35.0
+    step: 0.5
+    mode: slider
+    icon: mdi:thermometer-chevron-up
+    unit_of_measurement: °C
+  zonwering_verwachte_max_vandaag:
+    name: Zonwering verwachte max vandaag
+    min: -30.0
+    max: 50.0
+    step: 0.1
+    mode: box
+    icon: mdi:weather-sunny-alert
+    unit_of_measurement: °C
+  zonwering_woonkamer_max:
+    name: Zonwering woonkamer max
+    min: 18.0
+    max: 30.0
+    step: 0.5
+    mode: slider
+    icon: mdi:home-thermometer
+    unit_of_measurement: °C

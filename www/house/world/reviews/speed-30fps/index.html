@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>House transition speed review</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #101316; color: #f2ede4; font: 1rem system-ui, sans-serif }
+    main { max-width: 784px; margin: auto; padding: 16px }
+    h1 { margin: 0 0 12px; font-size: 1.25rem }
+    video { display: block; width: 100%; aspect-ratio: 752 / 640; max-height: 65vh; object-fit: contain; background: #000 }
+    .options, footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px }
+    button { min-height: 44px; padding: 0 14px; border: 1px solid #52565b; border-radius: 6px; background: #1a1e22; color: inherit; font: inherit; cursor: pointer }
+    button[aria-pressed="true"] { border-color: #dfb679; background: #3c3327; color: #ffe1af }
+    button:focus-visible { outline: 2px solid #ffca81; outline-offset: 2px }
+    output { color: #d3cdc3; font-variant-numeric: tabular-nums }
+    @media (max-width: 420px) { main { padding: 9px } button { padding: 0 10px } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>House transition speed review</h1>
+  <video id="clip" muted playsinline preload="auto" aria-label="Car to sun shades"
+         poster="../../day/views/car.png" src="car--sun-shades-150.mp4"></video>
+  <div class="options" role="group" aria-label="Camera move" id="routes">
+    <button data-route="car--sun-shades" aria-pressed="true">Car to sun shades</button>
+    <button data-route="main-overview--back-yard" aria-pressed="false">Overview to rear yard</button>
+  </div>
+  <div class="options" role="group" aria-label="Transition speed" id="speeds">
+    <button data-speed="100" aria-pressed="false">100% (original)</button>
+    <button data-speed="125" aria-pressed="false">125%</button>
+    <button data-speed="150" aria-pressed="true">150%</button>
+    <button data-speed="200" aria-pressed="false">200%</button>
+  </div>
+  <footer>
+    <button id="restart">Play from start</button>
+    <output id="details" aria-live="polite"></output>
+  </footer>
+</main>
+<script>
+  const clip = document.querySelector('#clip');
+  const details = document.querySelector('#details');
+  const routes = [...document.querySelectorAll('[data-route]')];
+  const speeds = [...document.querySelectorAll('[data-speed]')];
+  let route = 'car--sun-shades';
+  let speed = '150';
+
+  function playFromStart() {
+    clip.currentTime = 0;
+    clip.play().catch(error => {
+      if (error.name !== 'AbortError') details.textContent = 'Could not play this clip. Try opening its MP4 directly.';
+    });
+  }
+
+  function showSelection() {
+    const file = route + '-' + speed + '.mp4';
+    if (clip.getAttribute('src') !== file) {
+      details.textContent = '';
+      clip.poster = '../../day/views/' + route.split('--')[0] + '.png';
+      clip.setAttribute('src', file);
+      clip.load();
+    }
+    for (const button of routes) {
+      const active = button.dataset.route === route;
+      button.setAttribute('aria-pressed', String(active));
+      if (active) clip.setAttribute('aria-label', button.textContent);
+    }
+    for (const button of speeds) button.setAttribute('aria-pressed', String(button.dataset.speed === speed));
+    playFromStart();
+  }
+
+  for (const button of routes) button.addEventListener('click', () => { route = button.dataset.route; showSelection(); });
+  for (const button of speeds) button.addEventListener('click', () => { speed = button.dataset.speed; showSelection(); });
+  document.querySelector('#restart').addEventListener('click', playFromStart);
+  function showDuration() {
+    if (Number.isFinite(clip.duration)) {
+      details.textContent = clip.duration.toFixed(2) + ' s / ' + (speed === '100' ? 24 : 30) + ' fps';
+    }
+  }
+  clip.addEventListener('loadedmetadata', showDuration);
+  clip.addEventListener('error', () => { details.textContent = 'Could not load the selected MP4.'; });
+  showDuration();
+</script>
+</body>
+</html>

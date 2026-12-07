@@ -1,0 +1,62 @@
+# UI helpers, in configuration.yaml format.
+input_datetime:
+  bewegingssensoren_avond_winter:
+    name: Bewegingssensoren avond winter
+    has_date: false
+    has_time: true
+    icon: mdi:snowflake
+  bewegingssensoren_avond_zomer:
+    name: Bewegingssensoren avond zomer
+    has_date: false
+    has_time: true
+    icon: mdi:white-balance-sunny
+  bewegingssensoren_dag_winter:
+    name: Bewegingssensoren dag winter
+    has_date: false
+    has_time: true
+    icon: mdi:snowflake
+  bewegingssensoren_dag_zomer:
+    name: Bewegingssensoren dag zomer
+    has_date: false
+    has_time: true
+    icon: mdi:white-balance-sunny
+  bewegingssensoren_laat_winter:
+    name: Bewegingssensoren laat winter
+    has_date: false
+    has_time: true
+    icon: mdi:snowflake
+  bewegingssensoren_laat_zomer:
+    name: Bewegingssensoren laat zomer
+    has_date: false
+    has_time: true
+    icon: mdi:white-balance-sunny
+  bewegingssensoren_ochtend_winter:
+    name: Bewegingssensoren ochtend winter
+    has_date: false
+    has_time: true
+    icon: mdi:snowflake
+  bewegingssensoren_ochtend_zomer:
+    name: Bewegingssensoren ochtend zomer
+    has_date: false
+    has_time: true
+    icon: mdi:white-balance-sunny
+  ultraman_laadstart_ingesteld:
+    name: Ultraman laadstart ingesteld
+    has_date: true
+    has_time: true
+    icon: mdi:clock-check-outline
+  zonwering_cube_laatste_beweging:
+    name: Zonwering Cube laatste beweging
+    has_date: true
+    has_time: true
+    icon: mdi:clock-outline
+  zonwering_screens_laatste_beweging:
+    name: Zonwering screens laatste beweging
+    has_date: true
+    has_time: true
+    icon: mdi:clock-outline
+  zonwering_verwachte_max_datum:
+    name: Zonwering verwachte max datum
+    has_date: true
+    has_time: false
+    icon: mdi:calendar-today

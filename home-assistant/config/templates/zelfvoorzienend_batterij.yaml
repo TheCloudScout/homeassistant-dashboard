@@ -1,0 +1,101 @@
+# Zelfvoorzienend: where does the energy in the home battery come from? (Built 3 Dec 2026 for Koos.)
+# Only own solar power counts as 'zelfvoorzienend'. The battery holds a mix of solar and grid power, so every 5 minutes
+# this keeps two pools (kWh from the sun, kWh from the grid) in proportion to the battery's real contents (SoC x 32 kWh).
+# What goes in: the Multis' own counters say how much came from the panels (solar_to_battery) and how much from the
+# grid (ac_in_1_to_inverter); that split is applied to sensor.thuisbatterij_energie_geladen. What comes out takes both
+# pools in proportion. Starting point: everything in the battery came from the grid (no panels connected yet).
+# Two counters correct the self-sufficiency figures (SQL sensors zelfvoorzienend_*):
+#   house from grid = P1 import - thuisbatterij_net_geladen + thuisbatterij_net_naar_huis
+# The arithmetic runs once per trigger (variable 'boek'); the three sensors only read it. Previous values come from
+# the attributes of sensor.thuisbatterij_zonaandeel, which HA restores after a restart.
+- trigger:
+    - trigger: time_pattern
+      minutes: /5
+  variables:
+    boek: >-
+      {%- set me = 'sensor.thuisbatterij_zonaandeel' -%}
+      {%- set cap = 32 -%}
+      {%- set ids = {
+        'imp': ['sensor.electricity_meter_energy_consumption_tarif_1', 'sensor.electricity_meter_energy_consumption_tarif_2'],
+        'exp': ['sensor.electricity_meter_energy_production_tarif_1', 'sensor.electricity_meter_energy_production_tarif_2'],
+        'pv': ['sensor.inverter_goodwe_energy', 'sensor.zonnepanelen_victron_energie'],
+        'bin': ['sensor.thuisbatterij_energie_geladen'],
+        'bout': ['sensor.thuisbatterij_energie_ontladen'],
+        'sb': ['sensor.rs_48_6000_100_l1_solar_to_battery', 'sensor.rs_48_6000_100_l2_solar_to_battery', 'sensor.rs_48_6000_100_l3_solar_to_battery'],
+        'gb': ['sensor.rs_48_6000_100_l1_ac_in_1_to_inverter', 'sensor.rs_48_6000_100_l2_ac_in_1_to_inverter', 'sensor.rs_48_6000_100_l3_ac_in_1_to_inverter']
+      } -%}
+      {%- set last = state_attr(me, 'tellers') or {} -%}
+      {%- set ns = namespace(now={}, d={}) -%}
+      {%- for key, group in ids.items() -%}
+        {%- set vals = group | map('states') | map('float', none) | list -%}
+        {%- set old = last.get(key) -%}
+        {%- if vals | select('none') | list | count == 0 -%}
+          {%- set v = vals | sum -%}
+          {#- A counter that drops to near zero was reset: its new value is new energy. Any other dip (noise, a glitch)
+              only moves the baseline. -#}
+          {%- set dv = (v - old if v >= old else (v if v < old * 0.9 and v < 5 else 0)) if old is number else 0 -%}
+          {%- set ns.now = dict(ns.now, **{key: v}) -%}
+        {%- else -%}
+          {%- set dv = 0 -%}
+          {%- set ns.now = dict(ns.now, **{key: old}) -%}
+        {%- endif -%}
+        {%- set ns.d = dict(ns.d, **{key: dv}) -%}
+      {%- endfor -%}
+      {%- set d = ns.d -%}
+      {#- Solar share of what went into the battery. Without Multi counts in this step: at most the solar that stayed. -#}
+      {%- set via = d.sb + d.gb -%}
+      {%- if via > 0.0001 -%}{%- set s = d.sb / via -%}
+      {%- elif d.bin > 0 -%}{%- set s = ([d.bin, [d.pv - d.exp, 0] | max] | min) / d.bin -%}
+      {%- else -%}{%- set s = 0 -%}{%- endif -%}
+      {%- set s = [[s, 0] | max, 1] | min -%}
+      {%- set soc = states('sensor.thuisbatterij_laadtoestand') | float(none) -%}
+      {%- set ps = state_attr(me, 'pool_zon_kwh') -%}
+      {%- set pg = state_attr(me, 'pool_net_kwh') -%}
+      {%- if ps is not number or pg is not number -%}{%- set ps = 0 -%}{%- set pg = (soc or 0) / 100 * cap -%}{%- endif -%}
+      {%- set ps = ps + d.bin * s -%}
+      {%- set pg = pg + d.bin * (1 - s) -%}
+      {%- set f = ps / (ps + pg) if ps + pg > 0 else 0 -%}
+      {%- set ps = [ps - d.bout * f, 0] | max -%}
+      {%- set pg = [pg - d.bout * (1 - f), 0] | max -%}
+      {#- Back to the real contents: losses and drift leave both pools in the same proportion. -#}
+      {%- if soc is number -%}
+        {%- set e = soc / 100 * cap -%}
+        {%- if ps + pg > 0 -%}{%- set k = e / (ps + pg) -%}{%- set ps = ps * k -%}{%- set pg = pg * k -%}
+        {%- else -%}{%- set pg = e -%}{%- endif -%}
+      {%- endif -%}
+      {#- Export comes from the solar that did not go into the battery first, the rest from the battery. -#}
+      {%- set pv_rest = [d.pv - d.bin * s, 0] | max -%}
+      {%- set exp_bat = [d.bout, [d.exp - pv_rest, 0] | max] | min -%}
+      {%- set naar_huis = d.bout - exp_bat -%}
+      {%- set a = (state_attr(me, 'net_geladen_kwh') or 0) + d.bin * (1 - s) -%}
+      {%- set b = (state_attr(me, 'net_naar_huis_kwh') or 0) + naar_huis * (1 - f) -%}
+      {{ {'tellers': ns.now, 'pool_zon_kwh': ps | round(4), 'pool_net_kwh': pg | round(4),
+          'aandeel': ((100 * ps / (ps + pg)) if ps + pg > 0 else 0) | round(1),
+          'net_geladen_kwh': a | round(4), 'net_naar_huis_kwh': b | round(4)} }}
+  sensor:
+    - name: Thuisbatterij zonaandeel
+      unique_id: thuisbatterij_zonaandeel
+      icon: mdi:solar-power-variant
+      unit_of_measurement: '%'
+      state_class: measurement
+      state: "{{ boek.aandeel }}"
+      attributes:
+        tellers: "{{ boek.tellers }}"
+        pool_zon_kwh: "{{ boek.pool_zon_kwh }}"
+        pool_net_kwh: "{{ boek.pool_net_kwh }}"
+        net_geladen_kwh: "{{ boek.net_geladen_kwh }}"
+        net_naar_huis_kwh: "{{ boek.net_naar_huis_kwh }}"
+    - name: Thuisbatterij geladen uit net
+      unique_id: thuisbatterij_net_geladen
+      icon: mdi:transmission-tower-export
+      unit_of_measurement: kWh
+      device_class: energy
+      state_class: total_increasing
+      state: "{{ boek.net_geladen_kwh }}"
+    - name: Thuisbatterij netstroom naar huis
+      unique_id: thuisbatterij_net_naar_huis
+      icon: mdi:home-import-outline
+      unit_of_measurement: kWh
+      device_class: energy
+      state_class: total_increasing
+      state: "{{ boek.net_naar_huis_kwh }}"

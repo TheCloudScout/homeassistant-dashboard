@@ -1,0 +1,80 @@
+- id: '1667152560402'
+  name: HA - Woonkamer - uit
+  entities:
+    light.eettafel:
+      supported_color_modes:
+      - brightness
+      friendly_name: Eettafel
+      supported_features: 32
+      state: 'off'
+  metadata:
+    light.eettafel:
+      entity_only: true
+- id: '1667152586988'
+  name: HA - Woonkamer - standaard
+  entities:
+    light.eettafel:
+      supported_color_modes:
+      - brightness
+      friendly_name: Eettafel
+      supported_features: 32
+      color_mode: brightness
+      brightness: 88
+      state: 'on'
+  metadata:
+    light.eettafel:
+      entity_only: true
+- id: '1667153538572'
+  name: HA - Woonkamer - film
+  entities:
+    light.eettafel:
+      supported_color_modes:
+      - brightness
+      friendly_name: Eettafel
+      supported_features: 32
+      state: 'off'
+  metadata:
+    light.eettafel:
+      entity_only: true
+- id: '1667153608748'
+  name: HA - Woonkamer - eten
+  entities:
+    light.eettafel:
+      supported_color_modes:
+      - brightness
+      friendly_name: Eettafel
+      supported_features: 32
+      color_mode: brightness
+      brightness: 103
+      state: 'on'
+  metadata:
+    light.eettafel:
+      entity_only: true
+- id: '1667153649171'
+  name: HA - Woonkamer - helder
+  entities:
+    light.eettafel:
+      supported_color_modes:
+      - brightness
+      friendly_name: Eettafel
+      supported_features: 32
+      color_mode: brightness
+      brightness: 255
+      state: 'on'
+  metadata:
+    light.eettafel:
+      entity_only: true
+- id: '1667169120105'
+  name: HA - Woonkamer - eten (Duplicate)
+  entities:
+    light.eettafel:
+      supported_color_modes:
+      - brightness
+      friendly_name: Eettafel
+      supported_features: 32
+      color_mode: brightness
+      brightness: 255
+      state: 'on'
+  metadata:
+    light.eettafel:
+      entity_only: true
