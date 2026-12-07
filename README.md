@@ -18,7 +18,14 @@ I'm sharing everything here so you can build your own. It also doubles as my 'la
 
 ## Video tour
 
-🎬 A video tour of the wall panel is in the works. It'll show up right here, in landscape and in portrait (the way the panel shows it).
+https://github.com/user-attachments/assets/d19e0350-151e-4513-8dee-f7b079f92123
+
+<details>
+<summary>📱 Or watch it in portrait, the way the wall panel shows it</summary>
+
+https://github.com/user-attachments/assets/182ab45c-0312-4771-bf3b-2417e1aa27b0
+
+</details>
 
 ## Screenshots
 
