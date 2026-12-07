@@ -1,6 +1,12 @@
 # 'Huis': a 3D house dashboard for Home Assistant 🏡
 
-This is the dashboard that hangs on our living room wall. It's a Shelly Wall Display XL, mounted in portrait, running Home Assistant in kiosk mode.
+It all started with a simple idea. We have a dynamic energy contract (Zonneplan), so the price of our electricity changes every quarter of an hour. My wife and I wanted one place, right in the middle of our home, where we could easily check if it's a good or a bad time to use some extra power. Start the washing machine now, or wait a bit? Charge the car now, or is it cheaper tonight?
+
+That's still the heart of the dashboard. One tile says 'Stroom nu goedkoop' (power is cheap right now) in green, 'normaal' in orange or 'duur' (expensive) in red. It also tells you how long that lasts and when the cheapest moment is. No app to open, no phone to unlock; you just walk past it. The sensors behind it are in [ui-template.yaml](home-assistant/config/helpers/ui-template.yaml) (search for 'Stroomprijs').
+
+Well... that simple idea got a 'little bit' out of hand. 😅
+
+This is where it ended up: the dashboard that hangs on our living room wall. It's a Shelly Wall Display XL, mounted in portrait, running Home Assistant in kiosk mode.
 
 The top of the screen shows a 3D model of our house, rendered in Blender. Tap an area button (Tuin, Energie, Auto...) and the camera flies over to that part of the house while the page below switches to the matching controls. And the house isn't just a pretty picture. It shows what's actually going on:
 
