@@ -7,6 +7,8 @@ A small custom integration behind the Spotify buttons on the Muziek page of the 
 - Both keep their list in the attribute `items` (`name`, `uri`, `type`, `image`, `detail`), which isn't recorded.
 - Service `huis_spotify.refresh` fetches both lists right away.
 - Websocket command `huis_spotify/search` (`query`, `limit` 1 to 10): songs, artists and albums in one Spotify search, with covers. The `custom:house-spotify-search-card` in [camera-card.js](../../../www/house/world/camera-card.js) uses it.
+- Websocket command `huis_spotify/now`: what plays now and the songs of its album or playlist (up to 500, cached per playlist version). Spotify won't list its own editorial playlists to apps, so then you get the queue. `huis_spotify/play` (`uri` plus `context_uri`, or `skip` for the queue) jumps to a song. The `custom:house-spotify-queue-card` uses both; on Huis it opens from the album art.
+- Spotify's February 2026 API update moved playlist songs from `/playlists/{id}/tracks` to `/playlists/{id}/items`, and each entry's `track` to `item`. This integration reads the new shape.
 
 Why not Spotify's own "Your top mixes" and "Recommended Stations"? Those only exist in the private home feed of Spotify's apps, behind a query that changes with every web player update. Top artists and recently played are official, so this keeps working.
 

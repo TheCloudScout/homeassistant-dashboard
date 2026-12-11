@@ -5,6 +5,8 @@ and only the official Web API. The recently played list refreshes every 30 minut
 (at 04:00 and at start-up): they rotate through the top TOP_POOL, GRID per day. Service huis_spotify.refresh
 fetches both now.
 Websocket command huis_spotify/search {query, limit}: songs, artists and albums in one Spotify search, with covers.
+Websocket command huis_spotify/now: what plays now and the track list of its album or playlist (or, when Spotify
+won't list it, the queue). huis_spotify/play {uri, context_uri, source}: jump to that song.
 """
 
 from __future__ import annotations
@@ -188,9 +190,156 @@ async def ws_search(hass: HomeAssistant, connection, msg: dict) -> None:
     connection.send_result(msg["id"], result)
 
 
+def _track(item: dict, image: str | None = None) -> dict | None:
+    """A song as the cards show it; None for an episode, a local file or a removed song."""
+    if not item or item.get("type") != "track" or not item.get("uri") or item.get("is_local"):
+        return None
+    return {"name": item.get("name", ""), "uri": item["uri"], "detail": _artists(item),
+            "image": image or _image((item.get("album") or {}).get("images")), "ms": item.get("duration_ms")}
+
+
+async def _request(hass: HomeAssistant, token: str, method: str, path: str, body: dict | None = None) -> tuple[int, dict | None]:  # scrub:allow
+    session = async_get_clientsession(hass)
+    async with session.request(method, API + path, json=body, headers={"Authorization": "Bearer " + token},
+                               timeout=ClientTimeout(total=20)) as response:
+        data = await response.json(content_type=None) if response.status == 200 else None
+        return response.status, data
+
+
+LIST_CACHE: dict[str, tuple[str, list]] = {}   # context uri --> (snapshot or "", tracks)
+MAX_TRACKS = 500
+
+
+async def _context_tracks(hass: HomeAssistant, token: str, context: dict) -> tuple[str, list] | None:  # scrub:allow
+    """(name, tracks) of an album or playlist through the official API; None when Spotify won't list it."""
+    kind, uri = context.get("type"), context.get("uri") or ""
+    cid = uri.rsplit(":", 1)[-1]
+    if kind == "album":
+        if uri in LIST_CACHE:
+            return LIST_CACHE[uri]
+        status, album = await _request(hass, token, "GET", f"/albums/{cid}?market=from_token")
+        if status != 200 or not album:
+            return None
+        image = _image(album.get("images"))
+        tracks, page = [], album.get("tracks") or {}
+        while True:
+            for item in page.get("items") or []:
+                item = {**item, "type": item.get("type", "track")}
+                if (t := _track(item, image)):
+                    tracks.append(t)
+            nxt = page.get("next")
+            if not nxt or len(tracks) >= MAX_TRACKS:
+                break
+            status, page = await _request(hass, token, "GET", nxt.replace(API, ""))
+            if status != 200 or not page:
+                break
+        LIST_CACHE[uri] = (album.get("name", ""), tracks)
+        return LIST_CACHE[uri]
+    if kind == "playlist":
+        status, meta = await _request(hass, token, "GET", f"/playlists/{cid}?fields=name,snapshot_id")
+        if status != 200 or not meta:
+            LOGGER.debug("Playlist %s: Spotify answered %s", cid, status)
+            return None
+        snapshot = meta.get("snapshot_id") or ""
+        cached = LIST_CACHE.get(uri)
+        if cached and cached[0] == snapshot:
+            return meta.get("name", ""), cached[1]
+        tracks, offset = [], 0
+        while offset < MAX_TRACKS:
+            # Spotify's February 2026 update: /tracks became /items, and an entry's `track` became `item`.
+            status, page = await _request(hass, token, "GET", f"/playlists/{cid}/items?limit=100&offset={offset}&market=from_token")
+            if status != 200 or not page:
+                if offset == 0:
+                    return None
+                break
+            for entry in page.get("items") or []:
+                if (t := _track(entry.get("item") or entry.get("track"))):
+                    tracks.append(t)
+            if not page.get("next"):
+                break
+            offset += 100
+        LIST_CACHE[uri] = (snapshot, tracks)
+        return meta.get("name", ""), tracks
+    return None
+
+
+@websocket_api.websocket_command({vol.Required("type"): "huis_spotify/now", vol.Optional("context_uri"): str})
+@websocket_api.async_response
+async def ws_now(hass: HomeAssistant, connection, msg: dict) -> None:
+    """{playing, current, context {type, uri, name}, source 'context' | 'queue', tracks}."""
+    try:
+        token = await _token(hass)
+        status, player = await _request(hass, token, "GET", "/me/player?market=from_token")
+    except Exception as exc:
+        connection.send_error(msg["id"], "spotify_failed", str(exc))
+        return
+    if status != 200 or not player or not player.get("item"):
+        # Nothing plays: with context_uri (a test, or a list to look at) only that list.
+        listed = None
+        if msg.get("context_uri"):
+            kind = msg["context_uri"].split(":")[1] if msg["context_uri"].count(":") >= 2 else None
+            listed = await _context_tracks(hass, token, {"type": kind, "uri": msg["context_uri"]})
+        connection.send_result(msg["id"], {"playing": False, "current": None, "source": "context" if listed else None,
+                                           "context": {"type": None, "uri": msg.get("context_uri"), "name": listed[0] if listed else None},
+                                           "tracks": listed[1] if listed else []})
+        return
+    current = _track(player.get("item"))
+    context = player.get("context") or {}
+    result = {"playing": bool(player.get("is_playing")), "current": current, "shuffle": player.get("shuffle_state"),
+              "context": {"type": context.get("type"), "uri": context.get("uri"), "name": None}, "source": "queue", "tracks": []}
+    try:
+        listed = await _context_tracks(hass, token, context) if context.get("uri") else None
+        if listed:
+            result["context"]["name"], result["tracks"], result["source"] = listed[0], listed[1], "context"
+        else:
+            status, queue = await _request(hass, token, "GET", "/me/player/queue")
+            items = [t for t in ((_track(q) for q in (queue or {}).get("queue") or [])) if t]
+            seen, upcoming = set(), []
+            for t in items:   # Spotify repeats the queue to fill it up
+                if t["uri"] in seen:
+                    break
+                seen.add(t["uri"])
+                upcoming.append(t)
+            result["tracks"] = ([current] if current else []) + upcoming
+    except Exception as exc:
+        LOGGER.debug("Track list failed: %s", exc)
+    connection.send_result(msg["id"], result)
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "huis_spotify/play",
+    vol.Required("uri"): str,
+    vol.Optional("context_uri"): vol.Any(str, None),
+    vol.Optional("skip"): vol.All(int, vol.Range(min=0, max=50)),
+})
+@websocket_api.async_response
+async def ws_play(hass: HomeAssistant, connection, msg: dict) -> None:
+    """Jump to a song: inside its album or playlist (context_uri), or `skip` songs ahead in the queue."""
+    try:
+        token = await _token(hass)
+        context = msg.get("context_uri") or ""
+        if context and (":album:" in context or ":playlist:" in context):
+            status, _ = await _request(hass, token, "PUT", "/me/player/play", {"context_uri": context, "offset": {"uri": msg["uri"]}})
+        else:
+            status = 204
+            for _ in range(msg.get("skip") or 0):
+                status, _ = await _request(hass, token, "POST", "/me/player/next")
+                if status not in (200, 202, 204):
+                    break
+    except Exception as exc:
+        connection.send_error(msg["id"], "spotify_failed", str(exc))
+        return
+    if status in (200, 202, 204):
+        connection.send_result(msg["id"], {"ok": True})
+    else:
+        connection.send_error(msg["id"], "spotify_refused", f"Spotify answered {status}")
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if not hass.data.get(DOMAIN + "_ws"):
         websocket_api.async_register_command(hass, ws_search)
+        websocket_api.async_register_command(hass, ws_now)
+        websocket_api.async_register_command(hass, ws_play)
         hass.data[DOMAIN + "_ws"] = True
     coordinator = SpotifyLists(hass)
     await coordinator.async_refresh()

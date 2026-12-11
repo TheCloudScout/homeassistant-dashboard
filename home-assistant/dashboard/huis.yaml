@@ -757,6 +757,14 @@ views:
           cards:
           - type: custom:house-spotify-search-card
           top: true
+        nu:
+          title: Speelt nu
+          icon: mdi:playlist-music
+          width: 720
+          top: true
+          close_after: 90
+          cards:
+          - type: custom:house-spotify-queue-card
       pause_hidden: true
       page_after_move:
         users:
@@ -975,7 +983,7 @@ views:
       fill_container: true
       tap_action:
         action: fire-dom-event
-        huis_gebied: Muziek
+        huis_popup: nu
       hold_action:
         action: more-info
       grid_options:
@@ -1000,7 +1008,7 @@ views:
       icon: ''
       color: green
       primary: '{{ state_attr(''media_player.onkyo'', ''media_title'') or ''Muziek'' }}'
-      secondary: '{% set a = state_attr(''media_player.onkyo'', ''media_artist'') %}{% set v = state_attr(''media_player.tx_nr809_2'', ''volume_level'') %}{{ a or ''Spotify'' }}{{ '' (gepauzeerd)'' if is_state(''media_player.onkyo'', ''paused'') else '''' }}{% if is_state(''media_player.tx_nr809_2'', ''on'') and v is not none %}, volume {{ (v * 100) | round(0) | int }}{% endif %}'
+      secondary: '{% set a = state_attr(''media_player.onkyo'', ''media_artist'') %}{{ a or ''Spotify'' }}{{ '' (gepauzeerd)'' if is_state(''media_player.onkyo'', ''paused'') else '''' }}'
       tap_action:
         action: fire-dom-event
         huis_gebied: Muziek
@@ -1017,7 +1025,7 @@ views:
         - paused
         - buffering
       grid_options:
-        columns: 20
+        columns: 17
     - type: custom:mushroom-template-card
       icon: mdi:power
       color: red
@@ -1058,7 +1066,7 @@ views:
       hold_action:
         action: none
       grid_options:
-        columns: 7
+        columns: 8
       visibility:
       - condition: state
         entity: sensor.onkyo_bron
@@ -1085,7 +1093,7 @@ views:
       hold_action:
         action: none
       grid_options:
-        columns: 10
+        columns: 12
       visibility:
       - condition: state
         entity: sensor.onkyo_bron
@@ -1096,6 +1104,12 @@ views:
         - playing
         - paused
         - buffering
+      card_mod:
+        style:
+          .: 'ha-card { --spacing: 8px; --control-button-ratio: 0.9583; }'
+          mushroom-media-player-volume-control$: |-
+            mushroom-slider { position: relative; }
+            mushroom-slider::after { content: "{% set v = state_attr('media_player.tx_nr809_2', 'volume_level') %}{{ ((v | float(0)) * 100) | round(0) | int ~ ' dB' if v is not none else '' }}"; position: absolute; top: 50%; left: max({% set v = state_attr('media_player.tx_nr809_2', 'volume_level') %}{{ ((v | float(0)) * 50) | round(2) }}%, 30px); transform: translate(-50%, -50%); white-space: nowrap; pointer-events: none; z-index: 2; font: 600 14px/1 var(--ha-font-family-body, Roboto, sans-serif); color: #98a1c6; }
     visibility:
     - condition: or
       conditions:
@@ -4566,7 +4580,8 @@ views:
       vertical: true
       fill_container: true
       tap_action:
-        action: more-info
+        action: fire-dom-event
+        huis_popup: nu
       hold_action:
         action: more-info
       grid_options:
@@ -4591,7 +4606,7 @@ views:
       icon: ''
       color: green
       primary: '{{ state_attr(''media_player.onkyo'', ''media_title'') or ''Muziek'' }}'
-      secondary: '{% set a = state_attr(''media_player.onkyo'', ''media_artist'') %}{% set v = state_attr(''media_player.tx_nr809_2'', ''volume_level'') %}{{ a or ''Spotify'' }}{{ '' (gepauzeerd)'' if is_state(''media_player.onkyo'', ''paused'') else '''' }}{% if is_state(''media_player.tx_nr809_2'', ''on'') and v is not none %}, volume {{ (v * 100) | round(0) | int }}{% endif %}'
+      secondary: '{% set a = state_attr(''media_player.onkyo'', ''media_artist'') %}{{ a or ''Spotify'' }}{{ '' (gepauzeerd)'' if is_state(''media_player.onkyo'', ''paused'') else '''' }}'
       tap_action:
         action: more-info
       hold_action:
@@ -4607,7 +4622,7 @@ views:
         - paused
         - buffering
       grid_options:
-        columns: 20
+        columns: 17
     - type: custom:mushroom-template-card
       icon: mdi:power
       color: red
@@ -4648,7 +4663,7 @@ views:
       hold_action:
         action: none
       grid_options:
-        columns: 7
+        columns: 8
       visibility:
       - condition: state
         entity: sensor.onkyo_bron
@@ -4675,7 +4690,7 @@ views:
       hold_action:
         action: none
       grid_options:
-        columns: 10
+        columns: 12
       visibility:
       - condition: state
         entity: sensor.onkyo_bron
@@ -4686,6 +4701,12 @@ views:
         - playing
         - paused
         - buffering
+      card_mod:
+        style:
+          .: 'ha-card { --spacing: 8px; --control-button-ratio: 0.9583; }'
+          mushroom-media-player-volume-control$: |-
+            mushroom-slider { position: relative; }
+            mushroom-slider::after { content: "{% set v = state_attr('media_player.tx_nr809_2', 'volume_level') %}{{ ((v | float(0)) * 100) | round(0) | int ~ ' dB' if v is not none else '' }}"; position: absolute; top: 50%; left: max({% set v = state_attr('media_player.tx_nr809_2', 'volume_level') %}{{ ((v | float(0)) * 50) | round(2) }}%, 30px); transform: translate(-50%, -50%); white-space: nowrap; pointer-events: none; z-index: 2; font: 600 14px/1 var(--ha-font-family-body, Roboto, sans-serif); color: #98a1c6; }
   - type: grid
     visibility:
     - condition: or

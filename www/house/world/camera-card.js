@@ -3613,3 +3613,141 @@ class HouseSpotifySearchCard extends HTMLElement {
 }
 
 if (!customElements.get('house-spotify-search-card')) customElements.define('house-spotify-search-card', HouseSpotifySearchCard);
+
+// What plays now and the songs of its album or playlist (Huis Spotify: huis_spotify/now), the playing one marked and
+// scrolled into view. A tap jumps to that song (huis_spotify/play), inside the album or playlist so it carries on from
+// there. Spotify won't list its own playlists to apps: then it shows the queue, and a tap skips ahead to that song.
+// Meant for a pop-up of the house camera card; it loads when the pop-up opens and when the song changes.
+class HouseSpotifyQueueCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({mode: 'open'});
+    this.shadowRoot.innerHTML = '<style>' +
+      ':host{display:block}ha-card{padding:8px 4px 8px 12px;box-sizing:border-box}' +
+      '.head{display:flex;align-items:baseline;gap:8px;padding:2px 8px 8px 0}.what{font-size:13px;color:var(--secondary-text-color)}' +
+      '.title{flex:1;min-width:0;font-size:17px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.status{padding:14px 4px;color:var(--secondary-text-color);font-size:14px}.status:empty{display:none}' +
+      // Only the list scrolls: the pop-up's title and close button stay in view.
+      '.list{max-height:calc(100vh - 190px);overflow-y:auto;overscroll-behavior:contain;padding-right:6px}' +
+      'button{font:inherit;color:inherit;border:0;margin:0;padding:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;text-align:left}' +
+      '.row{display:flex;align-items:center;gap:12px;width:100%;height:56px;padding:4px 8px 4px 4px;box-sizing:border-box;border-radius:10px;' +
+      'content-visibility:auto;contain-intrinsic-size:auto 56px}' +
+      '.row:active{background:rgba(127,127,127,.16)}.row.now{background:rgba(29,185,84,.14)}.row.pending{background:rgba(127,127,127,.22)}' +
+      '.pic{flex:none;width:44px;height:44px;border-radius:6px;overflow:hidden;background:rgba(127,127,127,.2);display:grid;place-items:center}' +
+      '.pic img{width:100%;height:100%;object-fit:cover}.pic ha-icon{--mdc-icon-size:22px;color:var(--secondary-text-color)}' +
+      '.text{flex:1;min-width:0;display:flex;flex-direction:column}' +
+      '.name,.detail{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.name{font-size:15px;font-weight:500;line-height:20px}' +
+      '.detail{font-size:13px;line-height:17px;color:var(--secondary-text-color)}.now .name{color:#1db954}' +
+      '.time{flex:none;font-size:13px;color:var(--secondary-text-color);font-variant-numeric:tabular-nums}' +
+      '.now .time ha-icon{--mdc-icon-size:20px;color:#1db954;display:flex}' +
+      '</style><ha-card><div class="head"><span class="title"></span><span class="what"></span></div><div class="status"></div><div class="list"></div></ha-card>';
+    const $ = s => this.shadowRoot.querySelector(s);
+    this.el = {title: $('.title'), what: $('.what'), status: $('.status'), list: $('.list')};
+  }
+
+  setConfig(config) { this.config = {...config}; }
+
+  set hass(hass) {
+    this.hass_ = hass;
+    // A new song while it is open: load again (the list itself comes from the integration's cache).
+    const song = hass.states[this.config.entity ?? 'media_player.onkyo']?.attributes?.media_title;
+    if (song !== this.song) {
+      const first = this.song === undefined;
+      this.song = song;
+      if (!first && this.isConnected && this.getClientRects().length) this.load(false);
+    }
+  }
+
+  popupOpened() { this.load(true); }
+
+  async load(scroll) {
+    const ticket = (this.ticket = (this.ticket ?? 0) + 1);
+    if (!this.data) this.el.status.textContent = 'Laden...';
+    let data;
+    try {
+      data = await this.hass_.callWS({type: 'huis_spotify/now'});
+    } catch (error) {
+      if (ticket === this.ticket) this.el.status.textContent = 'Spotify geeft nu geen antwoord' + (error?.message ? ': ' + error.message : '');
+      return;
+    }
+    if (ticket !== this.ticket) return;
+    this.data = data;
+    this.render(scroll);
+  }
+
+  render(scroll) {
+    const data = this.data;
+    const current = data.current?.uri;
+    if (!data.current && !data.tracks.length) {
+      this.el.title.textContent = '';
+      this.el.what.textContent = '';
+      this.el.status.textContent = 'Er speelt nu niets via Spotify';
+      this.el.list.replaceChildren();
+      return;
+    }
+    const kind = {album: 'Album', playlist: 'Playlist', artist: 'Artiest'}[data.context?.type] ?? '';
+    this.el.title.textContent = data.source === 'context' ? data.context.name ?? '' : 'Wachtrij';
+    this.el.what.textContent = data.source === 'context' ? kind + ' · ' + data.tracks.length + ' nummers' : 'wat hierna komt';
+    this.el.status.textContent = '';
+    const key = data.source + '|' + (data.context?.uri ?? '') + '|' + data.tracks.map(t => t.uri).join(',');
+    if (key !== this.key) {
+      this.key = key;
+      this.el.list.replaceChildren(...data.tracks.map((track, i) => this.row(track, i)));
+    }
+    let now = null;
+    for (const row of this.el.list.children) {
+      const on = row.dataset.uri === current;
+      row.classList.toggle('now', on);
+      row.classList.remove('pending');
+      row.querySelector('.time').replaceChildren(on ? Object.assign(document.createElement('ha-icon'), {icon: 'mdi:volume-high'}) : row.dataset.time);
+      if (on && !now) now = row;
+    }
+    if (scroll && now) requestAnimationFrame(() => {
+      const list = this.el.list;
+      list.scrollTop = now.offsetTop - list.offsetTop - (list.clientHeight - now.offsetHeight) / 2;
+    });
+  }
+
+  row(track, index) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'row';
+    row.dataset.uri = track.uri;
+    const ms = Number(track.ms);
+    row.dataset.time = Number.isFinite(ms) ? Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0') : '';
+    row.innerHTML = '<span class="pic"></span><span class="text"><span class="name"></span><span class="detail"></span></span><span class="time"></span>';
+    const pic = row.querySelector('.pic');
+    if (track.image) {
+      const img = document.createElement('img');
+      img.alt = '';
+      img.loading = 'lazy';
+      img.src = track.image;
+      pic.append(img);
+    } else pic.append(Object.assign(document.createElement('ha-icon'), {icon: 'mdi:music-note'}));
+    row.querySelector('.name').textContent = track.name;
+    row.querySelector('.detail').textContent = track.detail ?? '';
+    row.addEventListener('click', () => this.jump(track, index, row));
+    return row;
+  }
+
+  async jump(track, index, row) {
+    const data = this.data;
+    if (!data || track.uri === data.current?.uri) return;
+    row.classList.add('pending');
+    const message = {type: 'huis_spotify/play', uri: track.uri};
+    if (data.source === 'context') message.context_uri = data.context.uri;
+    else message.skip = index;   // the queue list starts with the song that plays now
+    try {
+      await this.hass_.callWS(message);
+    } catch (error) {
+      row.classList.remove('pending');
+      this.el.status.textContent = 'Dat lukte niet' + (error?.message ? ': ' + error.message : '');
+      return;
+    }
+    setTimeout(() => this.load(false), 1200);
+  }
+
+  getCardSize() { return 8; }
+}
+
+if (!customElements.get('house-spotify-queue-card')) customElements.define('house-spotify-queue-card', HouseSpotifyQueueCard);
