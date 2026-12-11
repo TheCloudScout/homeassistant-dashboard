@@ -405,6 +405,10 @@ class HouseCameraCard extends HTMLElement {
         throw new Error('popup_test.users must be a list of user names.');
       }
     }
+    const vstep = config.volume_step;
+    if (vstep !== undefined && !(vstep && /^media_player\.[a-z0-9_]+$/.test(vstep.entity ?? '') && /^script\.[a-z0-9_]+$/.test(vstep.script ?? ''))) {
+      throw new Error('volume_step needs entity (a media_player) and script.');
+    }
     const warm = config.warm_hidden;
     if (warm !== undefined && typeof warm !== 'boolean') {
       if (typeof warm !== 'object' || warm === null || Array.isArray(warm)) throw new Error('warm_hidden must be true or a mapping with after and every.');
@@ -561,6 +565,7 @@ class HouseCameraCard extends HTMLElement {
     this.idleReturn = idle;
     this.timingLog = config.timing_log === true;
     this.layoutLog = config.layout_log === true;
+    this.volumeStep = config.volume_step;
     this.pauseHidden = config.pause_hidden === true;
     this.pageAfterMove = after === true ? {} : after || undefined;
     this.popupTest = test === true ? {} : test || undefined;
@@ -760,6 +765,7 @@ class HouseCameraCard extends HTMLElement {
     this.hass_ = hass;
     this.states = hass.states;
     if (this.timing && hass.states[this.entityFor()]?.state === this.timing.option) this.tmark('select-state');
+    if (this.volumeStep) this.installVolumeStep();
     if (this.layoutLog) {
       const area = hass.states[this.entityFor()]?.state;
       if (area !== this.layoutArea) { this.layoutArea = area; clearTimeout(this.layoutTimer); this.layoutTimer = setTimeout(() => this.layoutReport(area), 5000); }
@@ -954,6 +960,28 @@ class HouseCameraCard extends HTMLElement {
       document.scrollingElement.scrollHeight + ' | ' + sections.map(s => { const r = s.getBoundingClientRect(); return 'section ' + Math.round(r.left) + ',' + y(r) + ' ' +
       Math.round(r.width) + 'x' + Math.round(r.height) + ' [' + cards(s).join('; ') + ']'; }).join(' | ');
     Promise.resolve(this.hass_.callService('system_log', 'write', {message: message.slice(0, 6000), level: 'warning', logger: 'huis_camera.timing'})).catch(() => {});
+  }
+
+  // volume_step: {entity, script}. Every volume up/down for that media player, from any card on the page (the Mushroom
+  // volume buttons too), runs the script instead with {richting: 'omhoog' | 'omlaag'}. The Onkyo's own step is half a
+  // dB; the script does a whole one. Done in HA's callService, which every new hass object copies from the previous.
+  installVolumeStep() {
+    const root = document.querySelector('home-assistant');
+    const hass = root?.hass;
+    if (!hass?.callService || hass.callService.huisVolumeStep || typeof root._updateHass !== 'function') return;
+    const original = hass.callService;
+    const card = this;
+    const patched = function (domain, service, data, target, ...rest) {
+      const conf = card.volumeStep;
+      const ids = [].concat(data?.entity_id ?? target?.entity_id ?? []);
+      if (conf && domain === 'media_player' && (service === 'volume_up' || service === 'volume_down') && ids.length === 1 && ids[0] === conf.entity) {
+        const [scriptDomain, scriptName] = conf.script.split('.');
+        return original.call(this, scriptDomain, scriptName, {richting: service === 'volume_up' ? 'omhoog' : 'omlaag'});
+      }
+      return original.call(this, domain, service, data, target, ...rest);
+    };
+    patched.huisVolumeStep = true;
+    root._updateHass({callService: patched});
   }
 
   heapMB() {

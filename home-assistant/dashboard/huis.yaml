@@ -767,6 +767,9 @@ views:
         live: 5
         users:
         - Wandpaneel
+      volume_step:
+        entity: media_player.tx_nr809_2
+        script: script.onkyo_volume_stap
     - type: grid
       columns: 5
       square: false
@@ -1074,6 +1077,7 @@ views:
       media_controls: []
       volume_controls:
       - volume_set
+      - volume_buttons
       collapsible_controls: false
       fill_container: true
       tap_action:
@@ -1081,7 +1085,7 @@ views:
       hold_action:
         action: none
       grid_options:
-        columns: 4
+        columns: 10
       visibility:
       - condition: state
         entity: sensor.onkyo_bron
@@ -1092,60 +1096,6 @@ views:
         - playing
         - paused
         - buffering
-    - type: custom:mushroom-template-card
-      icon: mdi:volume-minus
-      vertical: true
-      tap_action:
-        action: perform-action
-        perform_action: script.onkyo_volume_stap
-        data:
-          richting: omlaag
-      hold_action:
-        action: none
-      grid_options:
-        columns: 3
-      visibility:
-      - condition: state
-        entity: sensor.onkyo_bron
-        state: Spotify
-      - condition: state
-        entity: media_player.onkyo
-        state:
-        - playing
-        - paused
-        - buffering
-      card_mod:
-        style: 'ha-card { height: 100%; } .container, .row, .content { height: 100% !important; justify-content: center; align-items: center; } ha-tile-info { display: none; }'
-      primary: ''
-      secondary: ''
-      multiline_secondary: false
-    - type: custom:mushroom-template-card
-      icon: mdi:volume-plus
-      vertical: true
-      tap_action:
-        action: perform-action
-        perform_action: script.onkyo_volume_stap
-        data:
-          richting: omhoog
-      hold_action:
-        action: none
-      grid_options:
-        columns: 3
-      visibility:
-      - condition: state
-        entity: sensor.onkyo_bron
-        state: Spotify
-      - condition: state
-        entity: media_player.onkyo
-        state:
-        - playing
-        - paused
-        - buffering
-      card_mod:
-        style: 'ha-card { height: 100%; } .container, .row, .content { height: 100% !important; justify-content: center; align-items: center; } ha-tile-info { display: none; }'
-      primary: ''
-      secondary: ''
-      multiline_secondary: false
     visibility:
     - condition: or
       conditions:
@@ -4717,6 +4667,7 @@ views:
       media_controls: []
       volume_controls:
       - volume_set
+      - volume_buttons
       collapsible_controls: false
       fill_container: true
       tap_action:
@@ -4724,7 +4675,7 @@ views:
       hold_action:
         action: none
       grid_options:
-        columns: 4
+        columns: 10
       visibility:
       - condition: state
         entity: sensor.onkyo_bron
@@ -4735,60 +4686,6 @@ views:
         - playing
         - paused
         - buffering
-    - type: custom:mushroom-template-card
-      icon: mdi:volume-minus
-      vertical: true
-      tap_action:
-        action: perform-action
-        perform_action: script.onkyo_volume_stap
-        data:
-          richting: omlaag
-      hold_action:
-        action: none
-      grid_options:
-        columns: 3
-      visibility:
-      - condition: state
-        entity: sensor.onkyo_bron
-        state: Spotify
-      - condition: state
-        entity: media_player.onkyo
-        state:
-        - playing
-        - paused
-        - buffering
-      card_mod:
-        style: 'ha-card { height: 100%; } .container, .row, .content { height: 100% !important; justify-content: center; align-items: center; } ha-tile-info { display: none; }'
-      primary: ''
-      secondary: ''
-      multiline_secondary: false
-    - type: custom:mushroom-template-card
-      icon: mdi:volume-plus
-      vertical: true
-      tap_action:
-        action: perform-action
-        perform_action: script.onkyo_volume_stap
-        data:
-          richting: omhoog
-      hold_action:
-        action: none
-      grid_options:
-        columns: 3
-      visibility:
-      - condition: state
-        entity: sensor.onkyo_bron
-        state: Spotify
-      - condition: state
-        entity: media_player.onkyo
-        state:
-        - playing
-        - paused
-        - buffering
-      card_mod:
-        style: 'ha-card { height: 100%; } .container, .row, .content { height: 100% !important; justify-content: center; align-items: center; } ha-tile-info { display: none; }'
-      primary: ''
-      secondary: ''
-      multiline_secondary: false
   - type: grid
     visibility:
     - condition: or

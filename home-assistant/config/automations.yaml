@@ -507,14 +507,12 @@
   mode: single
 - id: wandpaneel_fysieke_knoppen
   alias: 'Wandpaneel: fysieke knoppen'
-  description: 'De vier knoppen van de Shelly Wall Display XL (device Wandpaneel),
+  description: De vier knoppen van de Shelly Wall Display XL (device Wandpaneel),
     staand gemonteerd met de knoppen onder het scherm. Knop 1 t/m 4 = van links naar
     rechts = shelly.click kanaal 5, 4, 3, 2 = event.wandpaneel_knop_1 t/m 4 (Shelly
     input 4, 3, 2, 1). Volgorde getest op 1 dec 2026 met een teltest. Wat elke knop
     doet staat in script.wandpaneel_knop_1 t/m 4. De eigen knopacties van het display
-    (volume, relais) staan uit. Terwijl er muziek speelt (sensor.onkyo_bron Spotify
-    en media_player.onkyo playing of buffering) zijn knop 3 en 4 volume: 3 = zachter,
-    4 = harder, 1 dB per druk (script.onkyo_volume_stap).'
+    (volume, relais) staan uit.
   triggers:
   - trigger: event
     event_type: shelly.click
@@ -564,41 +562,13 @@
         id:
         - knop_3
       sequence:
-      - if:
-        - condition: state
-          entity_id: sensor.onkyo_bron
-          state: Spotify
-        - condition: state
-          entity_id: media_player.onkyo
-          state:
-          - playing
-          - buffering
-        then:
-        - action: script.onkyo_volume_stap
-          data:
-            richting: omlaag
-        else:
-        - action: script.wandpaneel_knop_3
+      - action: script.wandpaneel_knop_3
     - conditions:
       - condition: trigger
         id:
         - knop_4
       sequence:
-      - if:
-        - condition: state
-          entity_id: sensor.onkyo_bron
-          state: Spotify
-        - condition: state
-          entity_id: media_player.onkyo
-          state:
-          - playing
-          - buffering
-        then:
-        - action: script.onkyo_volume_stap
-          data:
-            richting: omhoog
-        else:
-        - action: script.wandpaneel_knop_4
+      - action: script.wandpaneel_knop_4
   mode: queued
 - id: regenverwachting_bijwerken
   alias: Regenverwachting bijwerken
