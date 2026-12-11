@@ -1,5 +1,13 @@
 # UI helpers, in configuration.yaml format.
 counter:
+  evohome_herstartpogingen:
+    name: Evohome herstartpogingen
+    icon: mdi:restart
+    initial: 0
+    step: 1
+    minimum: 0
+    restore: true
+    maximum: null
   zonwering_cube_omlaag_vandaag:
     name: Zonwering Cube omlaag vandaag
     initial: 0

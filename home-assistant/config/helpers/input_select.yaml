@@ -9,16 +9,19 @@ input_select:
     - Dicht
     initial: Dicht
   huis_dev_gebied:
-    name: Huis DEV gebied
-    icon: mdi:flask-outline
     options:
     - Thuis
     - Tuin
     - Zonwering
+    - Lampen
+    - Verwarming
+    - Camera's
     - Energie
     - Auto
     - Patiotuin
-    initial: Thuis
+    - Muziek
+    - Batterijen
+    name: Huis DEV gebied
   huis_dev_kliko:
     name: Huis DEV kliko
     icon: mdi:delete-variant

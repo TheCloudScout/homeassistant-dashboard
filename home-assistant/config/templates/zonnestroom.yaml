@@ -1,0 +1,48 @@
+# Zonnestroom recorddag (built 8 Dec 2026 for the 'Zonnepanelen vandaag' chart on Huis): today's production and the best
+# day with the current setup (45 panels on the Victrons, since 3 Dec 2026), with its date written out in Dutch.
+# Every 5 minutes the step of the Victron PV counter is added to 'vandaag'; a new day starts it at 0. The counter can
+# restart from zero (seen after a Cerbo restart): a drop to near zero counts its new value as new energy, any other dip
+# only moves the baseline. Previous values come from the sensor itself, which HA restores after a restart.
+- trigger:
+    - trigger: time_pattern
+      minutes: /5
+    - trigger: homeassistant
+      event: start
+    - trigger: event
+      event_type: event_template_reloaded
+  variables:
+    zon: >-
+      {%- set me = 'sensor.zonnestroom_recorddag' -%}
+      {#- Start values: best day 6 Dec 2026 (5.15 kWh), 8 Dec 3.31 kWh so far, from HA's statistics. Only used the very first time. -#}
+      {%- set begin = {'record': 5.15, 'record_dag': '2026-12-06', 'vandaag': 3.31, 'dag': '2026-12-08', 'laatste': 6.82} -%}
+      {%- set oud = {'record': state_attr(me, 'record'), 'record_dag': state_attr(me, 'record_dag'), 'vandaag': state_attr(me, 'vandaag'),
+                     'dag': state_attr(me, 'dag'), 'laatste': state_attr(me, 'laatste')} -%}
+      {%- set oud = oud if oud.record is number and oud.record_dag is string and oud.vandaag is number and oud.dag is string else begin -%}
+      {%- set d = now().date() | string -%}
+      {%- set vandaag = oud.vandaag if oud.dag == d else 0 -%}
+      {%- set laatste = oud.laatste -%}
+      {%- set e = states('sensor.zonnepanelen_victron_energie') | float(none) -%}
+      {%- if e is number -%}
+        {%- set stap = (e - laatste if e >= laatste else (e if e < laatste * 0.9 and e < 5 else 0)) if laatste is number else 0 -%}
+        {%- set vandaag = vandaag + stap -%}
+        {%- set laatste = e -%}
+      {%- endif -%}
+      {%- set rec = oud.record -%}{%- set rec_dag = oud.record_dag -%}
+      {%- if vandaag > rec -%}{%- set rec = vandaag -%}{%- set rec_dag = d -%}{%- endif -%}
+      {%- set maanden = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'] -%}
+      {%- set p = rec_dag.split('-') -%}
+      {{ {'record': rec | round(2), 'record_dag': rec_dag, 'datum': (p[2] | int) ~ ' ' ~ maanden[(p[1] | int) - 1] ~ ' ' ~ p[0],
+          'vandaag': vandaag | round(3), 'dag': d, 'laatste': laatste} }}
+  sensor:
+    - name: Zonnestroom recorddag
+      unique_id: zonnestroom_recorddag
+      icon: mdi:trophy-outline
+      unit_of_measurement: kWh
+      state: "{{ zon.record }}"
+      attributes:
+        datum: "{{ zon.datum }}"
+        record: "{{ zon.record }}"
+        record_dag: "{{ zon.record_dag }}"
+        vandaag: "{{ zon.vandaag }}"
+        dag: "{{ zon.dag }}"
+        laatste: "{{ zon.laatste }}"

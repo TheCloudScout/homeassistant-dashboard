@@ -40,6 +40,11 @@ input_datetime:
     has_date: false
     has_time: true
     icon: mdi:white-balance-sunny
+  rookmelder_garage_laatste_alarm:
+    name: Rookmelder garage laatste alarm
+    has_date: true
+    has_time: true
+    icon: mdi:smoke-detector-variant-alert
   ultraman_laadstart_ingesteld:
     name: Ultraman laadstart ingesteld
     has_date: true

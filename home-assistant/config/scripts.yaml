@@ -994,3 +994,80 @@ wandpaneel_helderheid_bijwerken:
       - delay:
           milliseconds: '{{ ((seconden * 1000 / (stappen | count)) - 60) | int if
             (seconden * 1000 / (stappen | count)) > 60 else 0 }}'
+muziek_spotify_tegel:
+  alias: 'Muziek: Spotify tegel afspelen'
+  icon: mdi:spotify
+  mode: restart
+  description: 'Speelt de tegel op plek nummer (0-8) uit sensor.spotify_top_artiesten
+    of sensor.spotify_onlangs_gespeeld (Huis Spotify) af in de woonkamer: artiesten
+    geshuffeld, albums op volgorde.'
+  fields:
+    bron:
+      name: Bron
+      required: true
+      selector:
+        entity:
+          domain: sensor
+          integration: huis_spotify
+    nummer:
+      name: Nummer
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 8
+          mode: box
+  sequence:
+  - variables:
+      item: '{% set items = state_attr(bron, ''items'') or [] %}{% set n = nummer
+        | int(-1) %}{{ items[n] if 0 <= n < items | count else {} }}'
+  - if:
+    - condition: template
+      value_template: '{{ not item.uri is defined }}'
+    then:
+    - stop: Deze tegel is leeg
+      error: true
+  - action: script.muziek_woonkamer
+    data:
+      playlist: '{{ item.uri }}'
+      shuffle: '{{ item.type == ''artist'' }}'
+      random: false
+onkyo_volume_stap:
+  alias: 'Onkyo: volume 1 dB hoger of lager'
+  icon: mdi:volume-equal
+  mode: queued
+  max: 10
+  description: Eén hele stap (1 dB, 1 op het display) per keer. media_player.volume_up/down
+    van de Onkyo doen maar een halve dB. Met volume_resolution 100 is 0,01 in HA precies
+    1 op het display. Wacht na elke stap tot de nieuwe waarde terug is, zodat snel
+    drukken optelt.
+  fields:
+    richting:
+      name: Richting
+      required: true
+      selector:
+        select:
+          options:
+          - omhoog
+          - omlaag
+  sequence:
+  - variables:
+      oud: '{{ state_attr(''media_player.tx_nr809_2'', ''volume_level'') }}'
+  - if:
+    - condition: template
+      value_template: '{{ oud is none or not is_state(''media_player.tx_nr809_2'',
+        ''on'') }}'
+    then:
+    - stop: De Onkyo staat uit
+  - variables:
+      nieuw: '{{ [0, [100, ((oud | float) * 100) | round(0) + (1 if richting == ''omhoog''
+        else -1)] | min] | max / 100 }}'
+  - action: media_player.volume_set
+    target:
+      entity_id: media_player.tx_nr809_2
+    data:
+      volume_level: '{{ nieuw }}'
+  - wait_template: '{{ ((state_attr(''media_player.tx_nr809_2'', ''volume_level'')
+      or 0) * 100) | round(0) == (nieuw * 100) | round(0) }}'
+    timeout: 00:00:02
+    continue_on_timeout: true

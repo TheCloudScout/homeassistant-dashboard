@@ -1,11 +1,11 @@
 # Dashboard resources (Settings > Dashboards > Resources).
 - type: module
-  url: /local/community/apexcharts-card/apexcharts-card.js?v=331701152-v2.2.3
+  url: /local/community/apexcharts-card/apexcharts-card.js?v=331701152-v2.5.1
 - type: module
-  url: /local/community/lovelace-mushroom/mushroom.js?v=444350375-v5.3.0
+  url: /local/community/lovelace-mushroom/mushroom.js?v=444350375-v5.4.0
 - type: module
-  url: /local/community/kiosk-mode/kiosk-mode.js?v=497319128-v16.0.0
+  url: /local/community/kiosk-mode/kiosk-mode.js?v=497319128-v16.1.0
 - type: module
   url: /local/community/lovelace-card-mod/card-mod.js?v=190927524-v4.2.1
 - type: module
-  url: /local/house/world/camera-card.js?v=57
+  url: /local/house/world/camera-card.js?v=69

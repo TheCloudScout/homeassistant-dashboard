@@ -662,6 +662,8 @@ views:
         - main-overview
         popup: weer
         icons: /local/house/world/weather/meteocons-line
+        sun: true
+        animate: true
       popups:
         weer:
           title: Het weer
@@ -690,6 +692,7 @@ views:
             daily: 5
             icons: /local/house/world/weather/meteocons-line
           width: 720
+          sun: true
         rook:
           alert: true
           icon: mdi:smoke-detector-variant-alert
@@ -702,6 +705,58 @@ views:
             state: 'on'
           - entity: input_boolean.rookalarm_test
             state: 'on'
+        garage:
+          title: Garage
+          icon: mdi:garage
+          close_after: 60
+          width: 720
+          cards:
+          - - type: custom:mushroom-template-card
+              entity: sensor.frient_a_s_aqszb_110_volatile_organic_compounds_parts
+              primary: Luchtkwaliteit
+              secondary: '{% set v = states(''sensor.frient_a_s_aqszb_110_volatile_organic_compounds_parts'') | float(-1) %}{% set l = 0 if v < 0 else 1 if v <= 65 else 2 if v <= 220 else 3 if v <= 660 else 4 if v <= 2200 else 5 if v <= 5500 else 6 %}{% set h = states(''sensor.frient_a_s_aqszb_110_humidity'') | float(-1) %}{% if l == 0 %}Geen gegevens{% else %}{{ ['''', ''Uitstekend'', ''Goed'', ''Matig'', ''Slecht'', ''Ongezond'', ''Boven de schaal''][l] }}, {{ v | round(0) | int }} ppb VOC{{ ['''', '''', ''. Ventileren aanbevolen'', ''. Extra ventileren aanbevolen'', ''. Extra ventileren nodig'', ''. Flink ventileren nodig'', ''. Flink ventileren nodig''][l] }}{% endif %}{% if h >= 0 %}{{ ''. L'' if l > 1 else '', l'' }}uchtvochtigheid {{ h | round(0) | int }}%{% endif %}'
+              icon: mdi:air-filter
+              color: '{% set v = states(''sensor.frient_a_s_aqszb_110_volatile_organic_compounds_parts'') | float(-1) %}{% set l = 0 if v < 0 else 1 if v <= 65 else 2 if v <= 220 else 3 if v <= 660 else 4 if v <= 2200 else 5 if v <= 5500 else 6 %}{{ [''disabled'', ''green'', ''light-green'', ''amber'', ''orange'', ''red'', ''red''][l] }}'
+              badge_icon: '{% set v = states(''sensor.frient_a_s_aqszb_110_volatile_organic_compounds_parts'') | float(-1) %}{% set l = 0 if v < 0 else 1 if v <= 65 else 2 if v <= 220 else 3 if v <= 660 else 4 if v <= 2200 else 5 if v <= 5500 else 6 %}{{ ''mdi:window-open-variant'' if l >= 4 else '''' }}'
+              badge_color: '{% set v = states(''sensor.frient_a_s_aqszb_110_volatile_organic_compounds_parts'') | float(-1) %}{% set l = 0 if v < 0 else 1 if v <= 65 else 2 if v <= 220 else 3 if v <= 660 else 4 if v <= 2200 else 5 if v <= 5500 else 6 %}{{ ''orange'' if l == 4 else ''red'' }}'
+              multiline_secondary: true
+              tap_action:
+                action: more-info
+            - type: custom:mushroom-template-card
+              entity: binary_sensor.frient_a_s_smszb_120
+              primary: Rookmelder
+              secondary: '{% if is_state(''binary_sensor.frient_a_s_smszb_120'', ''on'') %}ROOK GEDETECTEERD{% elif is_state(''binary_sensor.frient_a_s_smszb_120'', ''off'') %}Geen rook{% else %}Niet beschikbaar{% endif %}. Laatste alarm: {% set t = states(''input_datetime.rookmelder_garage_laatste_alarm'') %}{% set d = as_datetime(t, none) %}{% if d is none or d.year < 2000 %}nog geen{% else %}{% set m = [''jan'', ''feb'', ''mrt'', ''apr'', ''mei'', ''jun'', ''jul'', ''aug'', ''sep'', ''okt'', ''nov'', ''dec''] %}{{ d.day }} {{ m[d.month - 1] }} {{ d.year }} om {{ d.strftime(''%H:%M'') }}{% endif %}'
+              icon: '{{ ''mdi:smoke-detector-variant-alert'' if is_state(''binary_sensor.frient_a_s_smszb_120'', ''on'') else ''mdi:smoke-detector-variant'' }}'
+              color: '{{ ''red'' if is_state(''binary_sensor.frient_a_s_smszb_120'', ''on'') else ''green'' if is_state(''binary_sensor.frient_a_s_smszb_120'', ''off'') else ''disabled'' }}'
+              multiline_secondary: true
+              tap_action:
+                action: more-info
+          - - type: tile
+              entity: sensor.frient_a_s_aqszb_110_humidity
+              name: Luchtvochtigheid
+            - type: tile
+              entity: sensor.frient_a_s_aqszb_110_temperature
+              name: Temperatuur
+          - type: history-graph
+            title: Vluchtige stoffen (VOC), laatste 24 uur
+            hours_to_show: 24
+            entities:
+            - entity: sensor.frient_a_s_aqszb_110_volatile_organic_compounds_parts
+              name: VOC
+          - - type: tile
+              entity: sensor.frient_a_s_aqszb_110_battery
+              name: Batterij luchtsensor
+            - type: tile
+              entity: sensor.frient_a_s_smszb_120_battery
+              name: Batterij rookmelder
+        zoeken:
+          title: Zoeken op Spotify
+          icon: mdi:spotify
+          width: 720
+          close_after: 90
+          cards:
+          - type: custom:house-spotify-search-card
+          top: true
       pause_hidden: true
       page_after_move:
         users:
@@ -858,7 +913,7 @@ views:
       grid_options:
         columns: 16
       card_mod:
-        style: 'ha-card { padding-top: 4px !important; }'
+        style: 'ha-card { padding-top: 0 !important; }'
     - type: custom:mushroom-template-card
       entity: sensor.stroomprijs_advies
       icon: mdi:lightning-bolt
@@ -898,8 +953,8 @@ views:
         columns: 24
       visibility:
       - condition: state
-        entity: media_player.tx_nr809_2
-        state: 'on'
+        entity: sensor.onkyo_bron
+        state: Spotify
       - condition: state
         entity: media_player.onkyo
         state_not:
@@ -925,6 +980,9 @@ views:
         rows: 2
       visibility:
       - condition: state
+        entity: sensor.onkyo_bron
+        state: Spotify
+      - condition: state
         entity: media_player.onkyo
         state:
         - playing
@@ -947,6 +1005,9 @@ views:
         action: more-info
       visibility:
       - condition: state
+        entity: sensor.onkyo_bron
+        state: Spotify
+      - condition: state
         entity: media_player.onkyo
         state:
         - playing
@@ -968,6 +1029,9 @@ views:
       grid_options:
         columns: 3
       visibility:
+      - condition: state
+        entity: sensor.onkyo_bron
+        state: Spotify
       - condition: state
         entity: media_player.onkyo
         state:
@@ -994,6 +1058,9 @@ views:
         columns: 7
       visibility:
       - condition: state
+        entity: sensor.onkyo_bron
+        state: Spotify
+      - condition: state
         entity: media_player.onkyo
         state:
         - playing
@@ -1007,7 +1074,6 @@ views:
       media_controls: []
       volume_controls:
       - volume_set
-      - volume_buttons
       collapsible_controls: false
       fill_container: true
       tap_action:
@@ -1015,14 +1081,71 @@ views:
       hold_action:
         action: none
       grid_options:
-        columns: 10
+        columns: 4
       visibility:
+      - condition: state
+        entity: sensor.onkyo_bron
+        state: Spotify
       - condition: state
         entity: media_player.onkyo
         state:
         - playing
         - paused
         - buffering
+    - type: custom:mushroom-template-card
+      icon: mdi:volume-minus
+      vertical: true
+      tap_action:
+        action: perform-action
+        perform_action: script.onkyo_volume_stap
+        data:
+          richting: omlaag
+      hold_action:
+        action: none
+      grid_options:
+        columns: 3
+      visibility:
+      - condition: state
+        entity: sensor.onkyo_bron
+        state: Spotify
+      - condition: state
+        entity: media_player.onkyo
+        state:
+        - playing
+        - paused
+        - buffering
+      card_mod:
+        style: 'ha-card { height: 100%; } .container, .row, .content { height: 100% !important; justify-content: center; align-items: center; } ha-tile-info { display: none; }'
+      primary: ''
+      secondary: ''
+      multiline_secondary: false
+    - type: custom:mushroom-template-card
+      icon: mdi:volume-plus
+      vertical: true
+      tap_action:
+        action: perform-action
+        perform_action: script.onkyo_volume_stap
+        data:
+          richting: omhoog
+      hold_action:
+        action: none
+      grid_options:
+        columns: 3
+      visibility:
+      - condition: state
+        entity: sensor.onkyo_bron
+        state: Spotify
+      - condition: state
+        entity: media_player.onkyo
+        state:
+        - playing
+        - paused
+        - buffering
+      card_mod:
+        style: 'ha-card { height: 100%; } .container, .row, .content { height: 100% !important; justify-content: center; align-items: center; } ha-tile-info { display: none; }'
+      primary: ''
+      secondary: ''
+      multiline_secondary: false
     visibility:
     - condition: or
       conditions:
@@ -1221,48 +1344,9 @@ views:
   - type: grid
     cards:
     - type: heading
-      heading: Lampen
+      heading: Verlichting
       heading_style: title
       icon: mdi:lightbulb-group-outline
-    - type: custom:mushroom-light-card
-      entity: light.kookeiland
-      name: Kookeiland
-      show_brightness_control: true
-      use_light_color: true
-      collapsible_controls: true
-      grid_options:
-        columns: 6
-    - type: custom:mushroom-template-card
-      entity: input_boolean.laat_op
-      primary: Laat op
-      icon: mdi:party-popper
-      color: '{{ ''purple'' if is_state(''input_boolean.laat_op'', ''on'') else ''disabled'' }}'
-      multiline_secondary: true
-      tap_action:
-        action: toggle
-      hold_action:
-        action: navigate
-        navigation_path: /huis-camera/bewegingssensoren
-      grid_options:
-        columns: 6
-    - type: custom:mushroom-light-card
-      entity: light.hue_play_entree
-      name: Container aan straat
-      icon: mdi:trash-can
-      use_light_color: true
-      grid_options:
-        columns: 6
-    - type: custom:mushroom-light-card
-      entity: light.kerstverlichting
-      name: Kerst
-      icon: mdi:pine-tree
-      icon_color: green
-      grid_options:
-        columns: 6
-    - type: heading
-      heading: Helderheid
-      heading_style: title
-      icon: mdi:brightness-6
     - type: custom:mushroom-light-card
       entity: light.keuken
       name: Keuken
@@ -1311,6 +1395,41 @@ views:
       grid_options:
         columns: 12
       layout: horizontal
+    - type: custom:mushroom-light-card
+      entity: light.kookeiland
+      name: Kookeiland
+      show_brightness_control: true
+      use_light_color: true
+      collapsible_controls: true
+      grid_options:
+        columns: 6
+    - type: custom:mushroom-template-card
+      entity: input_boolean.laat_op
+      primary: Laat op
+      icon: mdi:party-popper
+      color: '{{ ''purple'' if is_state(''input_boolean.laat_op'', ''on'') else ''disabled'' }}'
+      multiline_secondary: true
+      tap_action:
+        action: toggle
+      hold_action:
+        action: navigate
+        navigation_path: /huis-camera/bewegingssensoren
+      grid_options:
+        columns: 6
+    - type: custom:mushroom-light-card
+      entity: light.hue_play_entree
+      name: Container aan straat
+      icon: mdi:trash-can
+      use_light_color: true
+      grid_options:
+        columns: 6
+    - type: custom:mushroom-light-card
+      entity: light.kerstverlichting
+      name: Kerst
+      icon: mdi:pine-tree
+      icon_color: green
+      grid_options:
+        columns: 6
     - type: heading
       heading: Zonwering
       icon: mdi:blinds-horizontal
@@ -2912,291 +3031,68 @@ views:
           action: none
       grid_options:
         columns: full
-    visibility:
-    - condition: or
-      conditions:
-      - condition: and
-        conditions:
-        - condition: user
-          users:
-          - 8f70184f2108442b99645629523864f3
-        - condition: state
-          entity: input_select.huis_gebied_paneel
-          state: Verwarming
-      - condition: and
-        conditions:
-        - condition: user
-          users:
-          - 894b7a0ff48d40028922310c64c6500a
-          - abc29df4dca54ef3b3656aa2d198e5f8
-          - 2ac6abdffd374ec693ae18b9aa7e0623
-        - condition: state
-          entity: input_select.huis_gebied
-          state: Verwarming
-  - type: grid
-    cards:
-    - type: heading
-      heading: Woonkamer
-      icon: mdi:sofa-outline
-      heading_style: title
-    - type: custom:mushroom-climate-card
-      entity: climate.woonkamer
-      show_temperature_control: true
-      tap_action:
-        action: more-info
-      grid_options:
-        columns: 12
-      name: Verwarming
-      icon: mdi:radiator
-    visibility:
-    - condition: or
-      conditions:
-      - condition: and
-        conditions:
-        - condition: user
-          users:
-          - 8f70184f2108442b99645629523864f3
-        - condition: state
-          entity: input_select.huis_gebied_paneel
-          state: Verwarming
-      - condition: and
-        conditions:
-        - condition: user
-          users:
-          - 894b7a0ff48d40028922310c64c6500a
-          - abc29df4dca54ef3b3656aa2d198e5f8
-          - 2ac6abdffd374ec693ae18b9aa7e0623
-        - condition: state
-          entity: input_select.huis_gebied
-          state: Verwarming
-  - type: grid
-    cards:
-    - type: heading
-      heading: Slaapkamer
-      icon: mdi:bed-outline
-      heading_style: title
-    - type: custom:mushroom-climate-card
-      entity: climate.slaapkamer
-      show_temperature_control: true
-      tap_action:
-        action: more-info
-      grid_options:
-        columns: 12
-      name: Verwarming
-      icon: mdi:radiator
-    - type: custom:mushroom-climate-card
-      entity: climate.slaapkamer_slaapkamer
-      show_temperature_control: true
-      tap_action:
-        action: more-info
-      grid_options:
-        columns: 12
-      name: Airco
-      icon: mdi:air-conditioner
-    - type: custom:mushroom-climate-card
-      entity: climate.slaapkamer_slaapkamer
-      hvac_modes:
-      - 'off'
-      - cool
-      - heat
-      icon_type: none
-      primary_info: none
-      secondary_info: none
-      tap_action:
-        action: more-info
-      grid_options:
-        columns: 12
-    visibility:
-    - condition: or
-      conditions:
-      - condition: and
-        conditions:
-        - condition: user
-          users:
-          - 8f70184f2108442b99645629523864f3
-        - condition: state
-          entity: input_select.huis_gebied_paneel
-          state: Verwarming
-      - condition: and
-        conditions:
-        - condition: user
-          users:
-          - 894b7a0ff48d40028922310c64c6500a
-          - abc29df4dca54ef3b3656aa2d198e5f8
-          - 2ac6abdffd374ec693ae18b9aa7e0623
-        - condition: state
-          entity: input_select.huis_gebied
-          state: Verwarming
-  - type: grid
-    cards:
-    - type: heading
-      heading: Studeerkamer
-      icon: mdi:desk
-      heading_style: title
-    - type: custom:mushroom-climate-card
-      entity: climate.studeerkamer
-      show_temperature_control: true
-      tap_action:
-        action: more-info
-      grid_options:
-        columns: 12
-      name: Verwarming
-      icon: mdi:radiator
-    - type: custom:mushroom-climate-card
-      entity: climate.studeerkamer_carbon_infrared_heater
-      show_temperature_control: true
-      tap_action:
-        action: more-info
-      grid_options:
-        columns: 12
-      name: Infrarood
-      icon: mdi:heat-wave
-    - type: custom:mushroom-climate-card
-      entity: climate.studeerkamer_carbon_infrared_heater
-      hvac_modes:
-      - 'off'
-      - heat
-      icon_type: none
-      primary_info: none
-      secondary_info: none
-      tap_action:
-        action: more-info
-      grid_options:
-        columns: 12
-    visibility:
-    - condition: or
-      conditions:
-      - condition: and
-        conditions:
-        - condition: user
-          users:
-          - 8f70184f2108442b99645629523864f3
-        - condition: state
-          entity: input_select.huis_gebied_paneel
-          state: Verwarming
-      - condition: and
-        conditions:
-        - condition: user
-          users:
-          - 894b7a0ff48d40028922310c64c6500a
-          - abc29df4dca54ef3b3656aa2d198e5f8
-          - 2ac6abdffd374ec693ae18b9aa7e0623
-        - condition: state
-          entity: input_select.huis_gebied
-          state: Verwarming
-  - type: grid
-    cards:
-    - type: heading
-      heading: Badkamer
-      icon: mdi:shower
-      heading_style: title
-    - type: custom:mushroom-climate-card
-      entity: climate.badkamer
-      show_temperature_control: true
-      tap_action:
-        action: more-info
-      grid_options:
-        columns: 12
-      name: Verwarming
-      icon: mdi:radiator
-    - type: heading
-      heading: Kastenkamer
-      icon: mdi:wardrobe-outline
-      heading_style: title
-    - type: custom:mushroom-climate-card
-      entity: climate.kastenkamer
-      show_temperature_control: true
-      tap_action:
-        action: more-info
-      grid_options:
-        columns: 12
-      name: Verwarming
-      icon: mdi:radiator
-    visibility:
-    - condition: or
-      conditions:
-      - condition: and
-        conditions:
-        - condition: user
-          users:
-          - 8f70184f2108442b99645629523864f3
-        - condition: state
-          entity: input_select.huis_gebied_paneel
-          state: Verwarming
-      - condition: and
-        conditions:
-        - condition: user
-          users:
-          - 894b7a0ff48d40028922310c64c6500a
-          - abc29df4dca54ef3b3656aa2d198e5f8
-          - 2ac6abdffd374ec693ae18b9aa7e0623
-        - condition: state
-          entity: input_select.huis_gebied
-          state: Verwarming
-  - type: grid
-    cards:
-    - type: heading
-      heading: Zolder
-      icon: mdi:home-roof
-      heading_style: title
-    - type: custom:mushroom-climate-card
-      entity: climate.zolder
-      show_temperature_control: true
-      tap_action:
-        action: more-info
-      grid_options:
-        columns: 12
-      name: Verwarming
-      icon: mdi:radiator
-    visibility:
-    - condition: or
-      conditions:
-      - condition: and
-        conditions:
-        - condition: user
-          users:
-          - 8f70184f2108442b99645629523864f3
-        - condition: state
-          entity: input_select.huis_gebied_paneel
-          state: Verwarming
-      - condition: and
-        conditions:
-        - condition: user
-          users:
-          - 894b7a0ff48d40028922310c64c6500a
-          - abc29df4dca54ef3b3656aa2d198e5f8
-          - 2ac6abdffd374ec693ae18b9aa7e0623
-        - condition: state
-          entity: input_select.huis_gebied
-          state: Verwarming
-  - type: grid
-    cards:
-    - type: heading
-      heading: Garage
-      icon: mdi:garage
-      heading_style: title
-    - type: custom:mushroom-climate-card
-      entity: climate.garage
-      show_temperature_control: true
-      tap_action:
-        action: more-info
-      grid_options:
-        columns: 12
-      name: Verwarming
-      icon: mdi:radiator
-    - type: custom:mushroom-template-card
-      entity: sensor.frient_a_s_aqszb_110_volatile_organic_compounds_parts
-      primary: Luchtkwaliteit
-      secondary: '{% set v = states(''sensor.frient_a_s_aqszb_110_volatile_organic_compounds_parts'') | float(-1) %}{% set l = 0 if v < 0 else 1 if v <= 65 else 2 if v <= 220 else 3 if v <= 660 else 4 if v <= 2200 else 5 if v <= 5500 else 6 %}{% set h = states(''sensor.frient_a_s_aqszb_110_humidity'') | float(-1) %}{% if l == 0 %}Geen gegevens{% else %}{{ ['''', ''Uitstekend'', ''Goed'', ''Matig'', ''Slecht'', ''Ongezond'', ''Boven de schaal''][l] }}, {{ v | round(0) | int }} ppb VOC{{ ['''', '''', ''. Ventileren aanbevolen'', ''. Extra ventileren aanbevolen'', ''. Extra ventileren nodig'', ''. Flink ventileren nodig'', ''. Flink ventileren nodig''][l] }}{% endif %}{% if h >= 0 %}{{ ''. L'' if l > 1 else '', l'' }}uchtvochtigheid {{ h | round(0) | int }}%{% endif %}'
-      icon: mdi:air-filter
-      color: '{% set v = states(''sensor.frient_a_s_aqszb_110_volatile_organic_compounds_parts'') | float(-1) %}{% set l = 0 if v < 0 else 1 if v <= 65 else 2 if v <= 220 else 3 if v <= 660 else 4 if v <= 2200 else 5 if v <= 5500 else 6 %}{{ [''disabled'', ''green'', ''light-green'', ''amber'', ''orange'', ''red'', ''red''][l] }}'
-      badge_icon: '{% set v = states(''sensor.frient_a_s_aqszb_110_volatile_organic_compounds_parts'') | float(-1) %}{% set l = 0 if v < 0 else 1 if v <= 65 else 2 if v <= 220 else 3 if v <= 660 else 4 if v <= 2200 else 5 if v <= 5500 else 6 %}{{ ''mdi:window-open-variant'' if l >= 4 else '''' }}'
-      badge_color: '{% set v = states(''sensor.frient_a_s_aqszb_110_volatile_organic_compounds_parts'') | float(-1) %}{% set l = 0 if v < 0 else 1 if v <= 65 else 2 if v <= 220 else 3 if v <= 660 else 4 if v <= 2200 else 5 if v <= 5500 else 6 %}{{ ''orange'' if l == 4 else ''red'' }}'
-      multiline_secondary: true
-      tap_action:
-        action: more-info
-      grid_options:
-        columns: 12
+    - type: custom:house-climate-card
+      devices:
+      - entity: climate.woonkamer
+        name: Woonkamer
+        icon: mdi:radiator
+    - type: custom:house-climate-card
+      devices:
+      - entity: climate.slaapkamer
+        name: Slaapkamer
+        icon: mdi:radiator
+      - entity: climate.slaapkamer_slaapkamer
+        name: Airco
+        icon: mdi:air-conditioner
+        on_mode: heat_cool
+    - type: custom:house-climate-card
+      devices:
+      - entity: climate.studeerkamer
+        name: Studeerkamer
+        icon: mdi:radiator
+      - entity: climate.studeerkamer_carbon_infrared_heater
+        name: Infrarood
+        icon: mdi:heat-wave
+        on_mode: heat
+    - type: custom:house-climate-card
+      devices:
+      - entity: climate.badkamer
+        name: Badkamer
+        icon: mdi:radiator
+    - type: custom:house-climate-card
+      devices:
+      - entity: climate.kastenkamer
+        name: Kastenkamer
+        icon: mdi:radiator
+    - type: custom:house-climate-card
+      devices:
+      - entity: climate.zolder
+        name: Zolder
+        icon: mdi:radiator
+    - type: custom:house-climate-card
+      devices:
+      - entity: climate.garage
+        name: Garage
+        icon: mdi:radiator
+      corner:
+        entity: sensor.frient_a_s_aqszb_110_volatile_organic_compounds_parts
+        icon: mdi:air-filter
+        popup: garage
+        levels:
+        - upto: 65
+          rgb: 76,175,80
+        - upto: 220
+          rgb: 139,195,74
+        - upto: 660
+          rgb: 255,193,7
+        - upto: 2200
+          rgb: 255,152,0
+          badge: mdi:window-open-variant
+        - rgb: 244,67,54
+          badge: mdi:window-open-variant
+        alert:
+          entity: binary_sensor.frient_a_s_smszb_120
+          icon: mdi:smoke-detector-variant-alert
     visibility:
     - condition: or
       conditions:
@@ -3357,11 +3253,10 @@ views:
       yaxis:
       - decimals: 2
         apex_config:
-          forceNiceScale: true
-        min: ~0
+          tickAmount: 4
       apex_config:
         legend:
-          show: true
+          show: false
         xaxis:
           labels:
             datetimeFormatter:
@@ -3375,8 +3270,13 @@ views:
                 if (value === null || value === undefined) return undefined;
                 return '<strong>' + Number(value).toLocaleString('nl-NL', {minimumFractionDigits: 3, maximumFractionDigits: 3}) + ' €/kWh</strong>';
               }
+          enabledOnSeries:
+          - 0
+          - 1
         chart:
           height: 300
+        markers:
+          size: 0
       series:
       - entity: sensor.zonneplan_current_quarter_hourly_electricity_tariff
         name: Prijs
@@ -3415,8 +3315,196 @@ views:
         show:
           legend_value: false
         stack_group: prijs
+      - entity: sensor.zonneplan_current_quarter_hourly_electricity_tariff
+        name: Schaal
+        type: line
+        color: '#4c8bf5'
+        stroke_width: 0
+        opacity: 0
+        extend_to: false
+        show:
+          in_legend: false
+          legend_value: false
+        data_generator: |-
+          // Price axis: 4 round steps around the quarter prices in view, at least half a step below the cheapest one.
+          // Same rule in 'Stroomprijs vandaag en morgen' and 'Dynamic ESS laadplan', so both charts always get the same scale.
+          const t0 = new Date(start).getTime(), t1 = new Date(end).getTime();
+          const p = (entity.attributes.forecast || []).map(r => [new Date(r.start_date).getTime(), r.price_tax_included.amount / 10000000])
+            .filter(r => r[0] + 900000 > t0 && r[0] < t1).map(r => r[1]);
+          let min = null, max = null;
+          if (p.length) {
+            const lo = Math.min(...p), hi = Math.max(...p);
+            for (const s of [0.05, 0.1, 0.2, 0.25, 0.5, 1]) {
+              min = Math.round(Math.floor((lo - s / 2) / s) * s * 100) / 100; max = Math.round((min + 4 * s) * 100) / 100;
+              if (max >= hi) break;
+            }
+          }
+          // Invisible helper, on exactly the same points as the price columns (tooltip and stacking go by index).
+          const grid = [...new Set((entity.attributes.forecast || []).map(r => Math.floor(new Date(r.start_date).getTime() / 3600000) * 3600000))].map(t => t + 1800000);
+          const a = grid.findIndex(t => t >= t0), b = grid.length - 1 - [...grid].reverse().findIndex(t => t < t1);
+          return grid.map((t, i) => [t, i === a ? min : i === b ? max : null]);
       grid_options:
         columns: full
+    visibility:
+    - condition: or
+      conditions:
+      - condition: and
+        conditions:
+        - condition: user
+          users:
+          - 8f70184f2108442b99645629523864f3
+        - condition: state
+          entity: input_select.huis_gebied_paneel
+          state: Energie
+      - condition: and
+        conditions:
+        - condition: user
+          users:
+          - 894b7a0ff48d40028922310c64c6500a
+          - abc29df4dca54ef3b3656aa2d198e5f8
+          - 2ac6abdffd374ec693ae18b9aa7e0623
+        - condition: state
+          entity: input_select.huis_gebied
+          state: Energie
+  - type: grid
+    column_span: 2
+    cards:
+    - type: heading
+      heading: Thuisbatterij
+      heading_style: title
+      icon: mdi:battery-high
+    - type: custom:apexcharts-card
+      header:
+        show: true
+        title: Thuisbatterij, laatste 24 uur
+        show_states: true
+        colorize_states: true
+      graph_span: 24h
+      yaxis:
+      - min: 0
+        max: 100
+        decimals: 0
+      apex_config:
+        chart:
+          height: 200
+        xaxis:
+          labels:
+            datetimeFormatter:
+              hour: HH:mm
+        tooltip:
+          x:
+            format: HH:mm
+      series:
+      - entity: sensor.thuisbatterij_laadtoestand_grafiek
+        name: Laadtoestand
+        type: area
+        color: '#43a047'
+        unit: '%'
+        float_precision: 0
+        group_by:
+          func: last
+          duration: 5min
+        extend_to: now
+        stroke_width: 2
+        opacity: 0.3
+      grid_options:
+        columns: 12
+        rows: 5
+    - type: custom:mushroom-template-card
+      entity: sensor.thuisbatterij_vermogen
+      primary: '{% set w = states(''sensor.thuisbatterij_vermogen'') | float(''none'') %}{% if w is not number %}Laden / ontladen{% elif w > 50 %}Laden{% elif w < -50 %}Ontladen{% else %}In rust{% endif %}'
+      secondary: '{% set w = states(''sensor.thuisbatterij_vermogen'') | float(''none'') %}{% if w is not number %}Nog niet aangesloten{% else %}{% set a = w | abs %}{% set fw = (a | round(0) | int) ~ '' W'' if a < 1000 else ((a / 1000) | round(1) | string | replace(''.'', '','')) ~ '' kW'' %}{{ fw }}{% endif %}'
+      icon: '{% set w = states(''sensor.thuisbatterij_vermogen'') | float(''none'') %}{{ ''mdi:battery-off-outline'' if w is not number else ''mdi:battery-arrow-up'' if w > 50 else ''mdi:battery-arrow-down'' if w < -50 else ''mdi:battery-outline'' }}'
+      color: '{% set w = states(''sensor.thuisbatterij_vermogen'') | float(''none'') %}{{ ''disabled'' if w is not number else ''green'' if w > 50 else ''orange'' if w < -50 else ''blue-grey'' }}'
+      tap_action:
+        action: more-info
+      grid_options:
+        columns: 6
+    - type: custom:mushroom-template-card
+      entity: sensor.dynamic_ess_volgend_moment
+      primary: '{% set e = ''sensor.dynamic_ess_volgend_moment'' %}{% set a = states(e) %}{% set b = state_attr(e, ''bezig'') %}{% if a in [''laden'', ''ontladen''] %}{{ ''Nu tot '' ~ state_attr(e, ''eind'') if b else state_attr(e, ''start'') ~ ''-'' ~ state_attr(e, ''eind'') }}{% elif a == ''niets'' %}Tot {{ state_attr(e, ''plan_tot'') }}{% else %}Geen plan{% endif %}'
+      secondary: '{% set e = ''sensor.dynamic_ess_volgend_moment'' %}{% set a = states(e) %}{% if a in [''laden'', ''ontladen''] %}{{ a | capitalize }} tot {{ state_attr(e, ''doel'') }}%{% elif a == ''niets'' %}Niets gepland{% elif a == ''uit'' %}Dynamic ESS uit{% else %}Plan onbekend{% endif %}'
+      icon: '{% set e = ''sensor.dynamic_ess_volgend_moment'' %}{% set a = states(e) %}{{ {''laden'': ''mdi:battery-arrow-up-outline'', ''ontladen'': ''mdi:battery-arrow-down-outline''}.get(a, ''mdi:battery-clock-outline'') }}'
+      color: '{% set e = ''sensor.dynamic_ess_volgend_moment'' %}{% set a = states(e) %}{{ {''laden'': ''green'', ''ontladen'': ''orange'', ''niets'': ''blue-grey''}.get(a, ''disabled'') }}'
+      tap_action:
+        action: more-info
+      grid_options:
+        columns: 6
+    - type: heading
+      heading: Zelfvoorzienend
+      icon: mdi:home-lightning-bolt-outline
+      heading_style: subtitle
+      grid_options:
+        columns: 12
+    - type: custom:mushroom-template-card
+      entity: sensor.zelfvoorzienend_vandaag
+      primary: '{% set v = states(''sensor.zelfvoorzienend_vandaag'') %}{{ (v | float | round(0) | int) ~ ''%'' if v | is_number else ''-'' }}'
+      secondary: Vandaag
+      icon: mdi:calendar-today
+      color: '{% set v = states(''sensor.zelfvoorzienend_vandaag'') %}{{ ''disabled'' if not v | is_number else ''green'' if v | float >= 60 else ''light-green'' if v | float >= 40 else ''amber'' if v | float >= 20 else ''orange'' }}'
+      vertical: true
+      tap_action:
+        action: more-info
+      grid_options:
+        columns: 3
+      card_mod:
+        style: 'ha-card { --card-primary-font-size: 20px; --card-primary-line-height: 26px; --ha-tile-info-primary-font-size: 20px; --ha-tile-info-primary-line-height: 26px; --tile-info-primary-font-size: 20px; --tile-info-primary-line-height: 26px; }'
+    - type: custom:mushroom-template-card
+      entity: sensor.zelfvoorzienend_7_dagen
+      primary: '{% set v = states(''sensor.zelfvoorzienend_7_dagen'') %}{{ (v | float | round(0) | int) ~ ''%'' if v | is_number else ''-'' }}'
+      secondary: 7 dagen
+      icon: mdi:calendar-week
+      color: '{% set v = states(''sensor.zelfvoorzienend_7_dagen'') %}{{ ''disabled'' if not v | is_number else ''green'' if v | float >= 60 else ''light-green'' if v | float >= 40 else ''amber'' if v | float >= 20 else ''orange'' }}'
+      vertical: true
+      tap_action:
+        action: more-info
+      grid_options:
+        columns: 3
+      card_mod:
+        style: 'ha-card { --card-primary-font-size: 20px; --card-primary-line-height: 26px; --ha-tile-info-primary-font-size: 20px; --ha-tile-info-primary-line-height: 26px; --tile-info-primary-font-size: 20px; --tile-info-primary-line-height: 26px; }'
+    - type: custom:mushroom-template-card
+      entity: sensor.zelfvoorzienend_dit_jaar
+      primary: '{% set v = states(''sensor.zelfvoorzienend_dit_jaar'') %}{{ (v | float | round(0) | int) ~ ''%'' if v | is_number else ''-'' }}'
+      secondary: Dit jaar
+      icon: mdi:calendar-check
+      color: '{% set v = states(''sensor.zelfvoorzienend_dit_jaar'') %}{{ ''disabled'' if not v | is_number else ''green'' if v | float >= 60 else ''light-green'' if v | float >= 40 else ''amber'' if v | float >= 20 else ''orange'' }}'
+      vertical: true
+      tap_action:
+        action: more-info
+      grid_options:
+        columns: 3
+      card_mod:
+        style: 'ha-card { --card-primary-font-size: 20px; --card-primary-line-height: 26px; --ha-tile-info-primary-font-size: 20px; --ha-tile-info-primary-line-height: 26px; --tile-info-primary-font-size: 20px; --tile-info-primary-line-height: 26px; }'
+    - type: custom:mushroom-template-card
+      entity: sensor.besparing_victron
+      primary: '{% set v = states(''sensor.besparing_victron'') %}{{ ''€ '' ~ (v | float | round(0) | int) if v | is_number else ''-'' }}'
+      secondary: Bespaard
+      icon: mdi:piggy-bank-outline
+      color: '#f48fb1'
+      vertical: true
+      tap_action:
+        action: more-info
+      grid_options:
+        columns: 3
+      card_mod:
+        style: 'ha-card { --card-primary-font-size: 20px; --card-primary-line-height: 26px; --ha-tile-info-primary-font-size: 20px; --ha-tile-info-primary-line-height: 26px; --tile-info-primary-font-size: 20px; --tile-info-primary-line-height: 26px; }'
+    - type: custom:mushroom-template-card
+      entity: switch.heavy_duty_switch
+      primary: Jacuzzi
+      secondary: '{% set w = states(''sensor.heavy_duty_switch_electric_consumption_w'') | float(-1) %}{% set fw = (w | round(0) | int) ~ '' W'' if w < 1000 else ((w / 1000) | round(1) | string | replace(''.'', '','')) ~ '' kW'' %}{% if is_state(''switch.heavy_duty_switch'', ''unavailable'') %}Niet bereikbaar{% elif not is_state(''switch.heavy_duty_switch'', ''on'') %}Uit{% elif w < 0 %}Aan, verbruik onbekend{% elif w >= 1500 %}Aan, verwarmt ({{ fw }}){% elif w >= 20 %}Aan, verwarmt niet, pomp draait ({{ fw }}){% else %}Aan, verwarmt niet{% endif %}'
+      icon: mdi:hot-tub
+      color: '{{ ''deep-orange'' if is_state(''switch.heavy_duty_switch'', ''on'') and states(''sensor.heavy_duty_switch_electric_consumption_w'') | float(0) >= 1500 else ''blue'' if is_state(''switch.heavy_duty_switch'', ''on'') else ''disabled'' }}'
+      badge_icon: '{{ ''mdi:fire'' if is_state(''switch.heavy_duty_switch'', ''on'') and states(''sensor.heavy_duty_switch_electric_consumption_w'') | float(0) >= 1500 else '''' }}'
+      badge_color: red
+      tap_action:
+        action: toggle
+        confirmation:
+          text: Jacuzzi aan- of uitzetten? Uit betekent ook geen verwarming en filtering.
+      hold_action:
+        action: more-info
+      grid_options:
+        columns: 12
+      multiline_secondary: true
     visibility:
     - condition: or
       conditions:
@@ -3490,6 +3578,7 @@ views:
           opacity: 0.35
           show:
             legend_value: false
+            in_header: false
           statistics:
             type: mean
             period: 5minute
@@ -3521,6 +3610,38 @@ views:
               if (i === ts.length - 1 || ts[i + 1] - t > 3600000) out.push([t + 3600000, 0]);
             });
             return out;
+        - entity: sensor.zonnestroom_recorddag
+          name: Vandaag
+          unit: kWh
+          float_precision: 1
+          color: '#ffb300'
+          show:
+            in_chart: false
+            in_header: true
+            unit: true
+          data_generator: |-
+            // Today's production as counted by sensor.zonnestroom_recorddag (0 until it has started the new day).
+            const n = new Date(), p = x => (x < 10 ? '0' : '') + x;
+            const d = n.getFullYear() + '-' + p(n.getMonth() + 1) + '-' + p(n.getDate());
+            const a = entity.attributes || {};
+            return [[Date.now(), a.dag === d ? Math.round(a.vandaag * 10) / 10 : 0]];
+        - entity: sensor.zonnestroom_recorddag
+          name: ' '
+          unit: kWh
+          float_precision: 1
+          color: '#ffb300'
+          show:
+            in_chart: false
+            in_header: true
+            unit: true
+          data_generator: return [[Date.now(), Math.round(parseFloat(entity.state) * 10) / 10]];
+        card_mod:
+          style: |
+            #header__title { display: flex; }
+            #header__title::after { content: "Recorddag"; margin-left: auto; }
+            #header__states > #states__state:last-child { text-align: right; }
+            #header__states > #states__state:last-child #state__value { margin-left: auto; }
+            #header__states > #states__state:last-child #state__name::after { content: "{{ state_attr('sensor.zonnestroom_recorddag', 'datum') }}"; }
       grid_options:
         columns: full
       refresh: 300
@@ -3540,6 +3661,7 @@ views:
           height: 240
         legend:
           show: true
+          clusterGroupedSeries: false
         plotOptions:
           bar:
             columnWidth: 80%
@@ -3553,13 +3675,19 @@ views:
           intersect: false
           x:
             format: MMMM yyyy
+          y:
+            formatter: |-
+              EVAL:function(value) {
+                if (value === null || value === undefined) return undefined;
+                return Math.round(value) + ' kWh';
+              }
         yaxis:
         - min: 0
           forceNiceScale: true
           decimalsInFloat: 0
       series:
       - entity: sensor.zelfvoorzienend_dit_jaar
-        name: Zelf gebruikt, jaar eerder
+        name: Direct gebruikt, jaar eerder
         type: column
         color: '#ff9800'
         stack_group: vorig
@@ -3570,20 +3698,77 @@ views:
           in_header: false
           in_legend: false
         data_generator: |-
-          const pvIds = ["sensor.inverter_goodwe_energy", "sensor.zonnepanelen_victron_energie"];
-          const expIds = ["sensor.electricity_meter_energy_production_tarif_1", "sensor.electricity_meter_energy_production_tarif_2"];
+          // Solar per month: used directly in the house, into the battery, back to the grid.
+          // Up to Nov 2026 (GoodWe, no battery): direct = pv - export (P1), teruggeleverd = export.
+          // From Dec 2026 (Victron): the Multi RS counters split the solar themselves. The P1 export can't be used any more:
+          // it also holds battery energy that Dynamic ESS sells.
+          const KCUT = 2026 * 12 + 11;
+          const pvIds = ['sensor.inverter_goodwe_energy', 'sensor.zonnepanelen_victron_energie'];
+          const expIds = ['sensor.electricity_meter_energy_production_tarif_1', 'sensor.electricity_meter_energy_production_tarif_2'];
+          const rs = k => [1, 2, 3].map(n => 'sensor.rs_48_6000_100_l' + n + '_' + k);
           const now = new Date(), y = now.getFullYear(), m0 = now.getMonth();
           const cache = window.__huisJaar = window.__huisJaar || {};
-          const key = 'zonmaand-' + y + '-' + m0;
+          const key = 'zonmaand2-' + y + '-' + m0;
           if (!cache[key] || Date.now() - cache[key].t > 300000) cache[key] = {t: Date.now(), p: hass.callWS({type: 'recorder/statistics_during_period',
             start_time: new Date(y, m0 - 23, 1).toISOString(), end_time: new Date(y, m0 + 1, 1).toISOString(),
-            statistic_ids: pvIds.concat(expIds), period: 'month', types: ['change'], units: {energy: 'kWh'}})};
+            statistic_ids: pvIds.concat(expIds, rs('solar_to_ac_out'), rs('solar_to_battery'), rs('solar_to_ac_in_1')),
+            period: 'month', types: ['change'], units: {energy: 'kWh'}})};
           const r = await cache[key].p;
           const sum = (ids, k) => { let has = false, s = 0;
             for (const id of ids) for (const row of r[id] || []) { const d = new Date(row.start); if (d.getFullYear() * 12 + d.getMonth() === k) { has = true; s += row.change || 0; } }
             return has ? s : null; };
-          return Array.from({length: 12}, (_, i) => { const m = new Date(y, m0 - 11 + i, 1), k = m.getFullYear() * 12 + m.getMonth();
-            const pv = sum(pvIds, k - 12), exp = sum(expIds, k - 12) || 0; return [m.getTime(), pv === null ? null : Math.round(Math.max(0, pv - exp))]; });
+          const maand = k => {
+            if (k < KCUT) { const pv = sum(pvIds, k), exp = sum(expIds, k) || 0;
+              return pv === null ? null : {direct: Math.max(0, pv - exp), batterij: null, terug: Math.min(exp, pv)}; }
+            const dir = sum(rs('solar_to_ac_out'), k), bat = sum(rs('solar_to_battery'), k), terug = sum(rs('solar_to_ac_in_1'), k);
+            if (dir === null && bat === null && terug === null) return null;
+            return {direct: (dir || 0) + (sum(['sensor.inverter_goodwe_energy'], k) || 0), batterij: bat || 0, terug: terug || 0};
+          };
+          const pick = (f, back) => Array.from({length: 12}, (_, i) => { const m = new Date(y, m0 - 11 + i, 1), k = m.getFullYear() * 12 + m.getMonth() - back;
+            const v = maand(k); return [m.getTime(), v === null || v[f] === null ? null : Math.round(v[f])]; });
+          return pick('direct', 12);
+        opacity: 0.4
+      - entity: sensor.zelfvoorzienend_dit_jaar
+        name: Naar batterij, jaar eerder
+        type: column
+        color: '#43a047'
+        stack_group: vorig
+        unit: kWh
+        float_precision: 0
+        show:
+          legend_value: false
+          in_header: false
+          in_legend: false
+        data_generator: |-
+          // Solar per month: used directly in the house, into the battery, back to the grid.
+          // Up to Nov 2026 (GoodWe, no battery): direct = pv - export (P1), teruggeleverd = export.
+          // From Dec 2026 (Victron): the Multi RS counters split the solar themselves. The P1 export can't be used any more:
+          // it also holds battery energy that Dynamic ESS sells.
+          const KCUT = 2026 * 12 + 11;
+          const pvIds = ['sensor.inverter_goodwe_energy', 'sensor.zonnepanelen_victron_energie'];
+          const expIds = ['sensor.electricity_meter_energy_production_tarif_1', 'sensor.electricity_meter_energy_production_tarif_2'];
+          const rs = k => [1, 2, 3].map(n => 'sensor.rs_48_6000_100_l' + n + '_' + k);
+          const now = new Date(), y = now.getFullYear(), m0 = now.getMonth();
+          const cache = window.__huisJaar = window.__huisJaar || {};
+          const key = 'zonmaand2-' + y + '-' + m0;
+          if (!cache[key] || Date.now() - cache[key].t > 300000) cache[key] = {t: Date.now(), p: hass.callWS({type: 'recorder/statistics_during_period',
+            start_time: new Date(y, m0 - 23, 1).toISOString(), end_time: new Date(y, m0 + 1, 1).toISOString(),
+            statistic_ids: pvIds.concat(expIds, rs('solar_to_ac_out'), rs('solar_to_battery'), rs('solar_to_ac_in_1')),
+            period: 'month', types: ['change'], units: {energy: 'kWh'}})};
+          const r = await cache[key].p;
+          const sum = (ids, k) => { let has = false, s = 0;
+            for (const id of ids) for (const row of r[id] || []) { const d = new Date(row.start); if (d.getFullYear() * 12 + d.getMonth() === k) { has = true; s += row.change || 0; } }
+            return has ? s : null; };
+          const maand = k => {
+            if (k < KCUT) { const pv = sum(pvIds, k), exp = sum(expIds, k) || 0;
+              return pv === null ? null : {direct: Math.max(0, pv - exp), batterij: null, terug: Math.min(exp, pv)}; }
+            const dir = sum(rs('solar_to_ac_out'), k), bat = sum(rs('solar_to_battery'), k), terug = sum(rs('solar_to_ac_in_1'), k);
+            if (dir === null && bat === null && terug === null) return null;
+            return {direct: (dir || 0) + (sum(['sensor.inverter_goodwe_energy'], k) || 0), batterij: bat || 0, terug: terug || 0};
+          };
+          const pick = (f, back) => Array.from({length: 12}, (_, i) => { const m = new Date(y, m0 - 11 + i, 1), k = m.getFullYear() * 12 + m.getMonth() - back;
+            const v = maand(k); return [m.getTime(), v === null || v[f] === null ? null : Math.round(v[f])]; });
+          return pick('batterij', 12);
         opacity: 0.4
       - entity: sensor.zelfvoorzienend_dit_jaar
         name: Teruggeleverd, jaar eerder
@@ -3597,23 +3782,38 @@ views:
           in_header: false
           in_legend: false
         data_generator: |-
-          const pvIds = ["sensor.inverter_goodwe_energy", "sensor.zonnepanelen_victron_energie"];
-          const expIds = ["sensor.electricity_meter_energy_production_tarif_1", "sensor.electricity_meter_energy_production_tarif_2"];
+          // Solar per month: used directly in the house, into the battery, back to the grid.
+          // Up to Nov 2026 (GoodWe, no battery): direct = pv - export (P1), teruggeleverd = export.
+          // From Dec 2026 (Victron): the Multi RS counters split the solar themselves. The P1 export can't be used any more:
+          // it also holds battery energy that Dynamic ESS sells.
+          const KCUT = 2026 * 12 + 11;
+          const pvIds = ['sensor.inverter_goodwe_energy', 'sensor.zonnepanelen_victron_energie'];
+          const expIds = ['sensor.electricity_meter_energy_production_tarif_1', 'sensor.electricity_meter_energy_production_tarif_2'];
+          const rs = k => [1, 2, 3].map(n => 'sensor.rs_48_6000_100_l' + n + '_' + k);
           const now = new Date(), y = now.getFullYear(), m0 = now.getMonth();
           const cache = window.__huisJaar = window.__huisJaar || {};
-          const key = 'zonmaand-' + y + '-' + m0;
+          const key = 'zonmaand2-' + y + '-' + m0;
           if (!cache[key] || Date.now() - cache[key].t > 300000) cache[key] = {t: Date.now(), p: hass.callWS({type: 'recorder/statistics_during_period',
             start_time: new Date(y, m0 - 23, 1).toISOString(), end_time: new Date(y, m0 + 1, 1).toISOString(),
-            statistic_ids: pvIds.concat(expIds), period: 'month', types: ['change'], units: {energy: 'kWh'}})};
+            statistic_ids: pvIds.concat(expIds, rs('solar_to_ac_out'), rs('solar_to_battery'), rs('solar_to_ac_in_1')),
+            period: 'month', types: ['change'], units: {energy: 'kWh'}})};
           const r = await cache[key].p;
           const sum = (ids, k) => { let has = false, s = 0;
             for (const id of ids) for (const row of r[id] || []) { const d = new Date(row.start); if (d.getFullYear() * 12 + d.getMonth() === k) { has = true; s += row.change || 0; } }
             return has ? s : null; };
-          return Array.from({length: 12}, (_, i) => { const m = new Date(y, m0 - 11 + i, 1), k = m.getFullYear() * 12 + m.getMonth();
-            const pv = sum(pvIds, k - 12), exp = sum(expIds, k - 12) || 0; return [m.getTime(), pv === null ? null : Math.round(Math.min(exp, pv))]; });
+          const maand = k => {
+            if (k < KCUT) { const pv = sum(pvIds, k), exp = sum(expIds, k) || 0;
+              return pv === null ? null : {direct: Math.max(0, pv - exp), batterij: null, terug: Math.min(exp, pv)}; }
+            const dir = sum(rs('solar_to_ac_out'), k), bat = sum(rs('solar_to_battery'), k), terug = sum(rs('solar_to_ac_in_1'), k);
+            if (dir === null && bat === null && terug === null) return null;
+            return {direct: (dir || 0) + (sum(['sensor.inverter_goodwe_energy'], k) || 0), batterij: bat || 0, terug: terug || 0};
+          };
+          const pick = (f, back) => Array.from({length: 12}, (_, i) => { const m = new Date(y, m0 - 11 + i, 1), k = m.getFullYear() * 12 + m.getMonth() - back;
+            const v = maand(k); return [m.getTime(), v === null || v[f] === null ? null : Math.round(v[f])]; });
+          return pick('terug', 12);
         opacity: 0.4
       - entity: sensor.zelfvoorzienend_dit_jaar
-        name: Zelf gebruikt
+        name: Direct gebruikt
         type: column
         color: '#ff9800'
         stack_group: nu
@@ -3623,20 +3823,75 @@ views:
           legend_value: false
           in_header: false
         data_generator: |-
-          const pvIds = ["sensor.inverter_goodwe_energy", "sensor.zonnepanelen_victron_energie"];
-          const expIds = ["sensor.electricity_meter_energy_production_tarif_1", "sensor.electricity_meter_energy_production_tarif_2"];
+          // Solar per month: used directly in the house, into the battery, back to the grid.
+          // Up to Nov 2026 (GoodWe, no battery): direct = pv - export (P1), teruggeleverd = export.
+          // From Dec 2026 (Victron): the Multi RS counters split the solar themselves. The P1 export can't be used any more:
+          // it also holds battery energy that Dynamic ESS sells.
+          const KCUT = 2026 * 12 + 11;
+          const pvIds = ['sensor.inverter_goodwe_energy', 'sensor.zonnepanelen_victron_energie'];
+          const expIds = ['sensor.electricity_meter_energy_production_tarif_1', 'sensor.electricity_meter_energy_production_tarif_2'];
+          const rs = k => [1, 2, 3].map(n => 'sensor.rs_48_6000_100_l' + n + '_' + k);
           const now = new Date(), y = now.getFullYear(), m0 = now.getMonth();
           const cache = window.__huisJaar = window.__huisJaar || {};
-          const key = 'zonmaand-' + y + '-' + m0;
+          const key = 'zonmaand2-' + y + '-' + m0;
           if (!cache[key] || Date.now() - cache[key].t > 300000) cache[key] = {t: Date.now(), p: hass.callWS({type: 'recorder/statistics_during_period',
             start_time: new Date(y, m0 - 23, 1).toISOString(), end_time: new Date(y, m0 + 1, 1).toISOString(),
-            statistic_ids: pvIds.concat(expIds), period: 'month', types: ['change'], units: {energy: 'kWh'}})};
+            statistic_ids: pvIds.concat(expIds, rs('solar_to_ac_out'), rs('solar_to_battery'), rs('solar_to_ac_in_1')),
+            period: 'month', types: ['change'], units: {energy: 'kWh'}})};
           const r = await cache[key].p;
           const sum = (ids, k) => { let has = false, s = 0;
             for (const id of ids) for (const row of r[id] || []) { const d = new Date(row.start); if (d.getFullYear() * 12 + d.getMonth() === k) { has = true; s += row.change || 0; } }
             return has ? s : null; };
-          return Array.from({length: 12}, (_, i) => { const m = new Date(y, m0 - 11 + i, 1), k = m.getFullYear() * 12 + m.getMonth();
-            const pv = sum(pvIds, k), exp = sum(expIds, k) || 0; return [m.getTime(), pv === null ? null : Math.round(Math.max(0, pv - exp))]; });
+          const maand = k => {
+            if (k < KCUT) { const pv = sum(pvIds, k), exp = sum(expIds, k) || 0;
+              return pv === null ? null : {direct: Math.max(0, pv - exp), batterij: null, terug: Math.min(exp, pv)}; }
+            const dir = sum(rs('solar_to_ac_out'), k), bat = sum(rs('solar_to_battery'), k), terug = sum(rs('solar_to_ac_in_1'), k);
+            if (dir === null && bat === null && terug === null) return null;
+            return {direct: (dir || 0) + (sum(['sensor.inverter_goodwe_energy'], k) || 0), batterij: bat || 0, terug: terug || 0};
+          };
+          const pick = (f, back) => Array.from({length: 12}, (_, i) => { const m = new Date(y, m0 - 11 + i, 1), k = m.getFullYear() * 12 + m.getMonth() - back;
+            const v = maand(k); return [m.getTime(), v === null || v[f] === null ? null : Math.round(v[f])]; });
+          return pick('direct', 0);
+      - entity: sensor.zelfvoorzienend_dit_jaar
+        name: Naar batterij
+        type: column
+        color: '#43a047'
+        stack_group: nu
+        unit: kWh
+        float_precision: 0
+        show:
+          legend_value: false
+          in_header: false
+        data_generator: |-
+          // Solar per month: used directly in the house, into the battery, back to the grid.
+          // Up to Nov 2026 (GoodWe, no battery): direct = pv - export (P1), teruggeleverd = export.
+          // From Dec 2026 (Victron): the Multi RS counters split the solar themselves. The P1 export can't be used any more:
+          // it also holds battery energy that Dynamic ESS sells.
+          const KCUT = 2026 * 12 + 11;
+          const pvIds = ['sensor.inverter_goodwe_energy', 'sensor.zonnepanelen_victron_energie'];
+          const expIds = ['sensor.electricity_meter_energy_production_tarif_1', 'sensor.electricity_meter_energy_production_tarif_2'];
+          const rs = k => [1, 2, 3].map(n => 'sensor.rs_48_6000_100_l' + n + '_' + k);
+          const now = new Date(), y = now.getFullYear(), m0 = now.getMonth();
+          const cache = window.__huisJaar = window.__huisJaar || {};
+          const key = 'zonmaand2-' + y + '-' + m0;
+          if (!cache[key] || Date.now() - cache[key].t > 300000) cache[key] = {t: Date.now(), p: hass.callWS({type: 'recorder/statistics_during_period',
+            start_time: new Date(y, m0 - 23, 1).toISOString(), end_time: new Date(y, m0 + 1, 1).toISOString(),
+            statistic_ids: pvIds.concat(expIds, rs('solar_to_ac_out'), rs('solar_to_battery'), rs('solar_to_ac_in_1')),
+            period: 'month', types: ['change'], units: {energy: 'kWh'}})};
+          const r = await cache[key].p;
+          const sum = (ids, k) => { let has = false, s = 0;
+            for (const id of ids) for (const row of r[id] || []) { const d = new Date(row.start); if (d.getFullYear() * 12 + d.getMonth() === k) { has = true; s += row.change || 0; } }
+            return has ? s : null; };
+          const maand = k => {
+            if (k < KCUT) { const pv = sum(pvIds, k), exp = sum(expIds, k) || 0;
+              return pv === null ? null : {direct: Math.max(0, pv - exp), batterij: null, terug: Math.min(exp, pv)}; }
+            const dir = sum(rs('solar_to_ac_out'), k), bat = sum(rs('solar_to_battery'), k), terug = sum(rs('solar_to_ac_in_1'), k);
+            if (dir === null && bat === null && terug === null) return null;
+            return {direct: (dir || 0) + (sum(['sensor.inverter_goodwe_energy'], k) || 0), batterij: bat || 0, terug: terug || 0};
+          };
+          const pick = (f, back) => Array.from({length: 12}, (_, i) => { const m = new Date(y, m0 - 11 + i, 1), k = m.getFullYear() * 12 + m.getMonth() - back;
+            const v = maand(k); return [m.getTime(), v === null || v[f] === null ? null : Math.round(v[f])]; });
+          return pick('batterij', 0);
       - entity: sensor.zelfvoorzienend_dit_jaar
         name: Teruggeleverd
         type: column
@@ -3648,155 +3903,37 @@ views:
           legend_value: false
           in_header: false
         data_generator: |-
-          const pvIds = ["sensor.inverter_goodwe_energy", "sensor.zonnepanelen_victron_energie"];
-          const expIds = ["sensor.electricity_meter_energy_production_tarif_1", "sensor.electricity_meter_energy_production_tarif_2"];
+          // Solar per month: used directly in the house, into the battery, back to the grid.
+          // Up to Nov 2026 (GoodWe, no battery): direct = pv - export (P1), teruggeleverd = export.
+          // From Dec 2026 (Victron): the Multi RS counters split the solar themselves. The P1 export can't be used any more:
+          // it also holds battery energy that Dynamic ESS sells.
+          const KCUT = 2026 * 12 + 11;
+          const pvIds = ['sensor.inverter_goodwe_energy', 'sensor.zonnepanelen_victron_energie'];
+          const expIds = ['sensor.electricity_meter_energy_production_tarif_1', 'sensor.electricity_meter_energy_production_tarif_2'];
+          const rs = k => [1, 2, 3].map(n => 'sensor.rs_48_6000_100_l' + n + '_' + k);
           const now = new Date(), y = now.getFullYear(), m0 = now.getMonth();
           const cache = window.__huisJaar = window.__huisJaar || {};
-          const key = 'zonmaand-' + y + '-' + m0;
+          const key = 'zonmaand2-' + y + '-' + m0;
           if (!cache[key] || Date.now() - cache[key].t > 300000) cache[key] = {t: Date.now(), p: hass.callWS({type: 'recorder/statistics_during_period',
             start_time: new Date(y, m0 - 23, 1).toISOString(), end_time: new Date(y, m0 + 1, 1).toISOString(),
-            statistic_ids: pvIds.concat(expIds), period: 'month', types: ['change'], units: {energy: 'kWh'}})};
+            statistic_ids: pvIds.concat(expIds, rs('solar_to_ac_out'), rs('solar_to_battery'), rs('solar_to_ac_in_1')),
+            period: 'month', types: ['change'], units: {energy: 'kWh'}})};
           const r = await cache[key].p;
           const sum = (ids, k) => { let has = false, s = 0;
             for (const id of ids) for (const row of r[id] || []) { const d = new Date(row.start); if (d.getFullYear() * 12 + d.getMonth() === k) { has = true; s += row.change || 0; } }
             return has ? s : null; };
-          return Array.from({length: 12}, (_, i) => { const m = new Date(y, m0 - 11 + i, 1), k = m.getFullYear() * 12 + m.getMonth();
-            const pv = sum(pvIds, k), exp = sum(expIds, k) || 0; return [m.getTime(), pv === null ? null : Math.round(Math.min(exp, pv))]; });
+          const maand = k => {
+            if (k < KCUT) { const pv = sum(pvIds, k), exp = sum(expIds, k) || 0;
+              return pv === null ? null : {direct: Math.max(0, pv - exp), batterij: null, terug: Math.min(exp, pv)}; }
+            const dir = sum(rs('solar_to_ac_out'), k), bat = sum(rs('solar_to_battery'), k), terug = sum(rs('solar_to_ac_in_1'), k);
+            if (dir === null && bat === null && terug === null) return null;
+            return {direct: (dir || 0) + (sum(['sensor.inverter_goodwe_energy'], k) || 0), batterij: bat || 0, terug: terug || 0};
+          };
+          const pick = (f, back) => Array.from({length: 12}, (_, i) => { const m = new Date(y, m0 - 11 + i, 1), k = m.getFullYear() * 12 + m.getMonth() - back;
+            const v = maand(k); return [m.getTime(), v === null || v[f] === null ? null : Math.round(v[f])]; });
+          return pick('terug', 0);
       grid_options:
         columns: full
-    visibility:
-    - condition: or
-      conditions:
-      - condition: and
-        conditions:
-        - condition: user
-          users:
-          - 8f70184f2108442b99645629523864f3
-        - condition: state
-          entity: input_select.huis_gebied_paneel
-          state: Energie
-      - condition: and
-        conditions:
-        - condition: user
-          users:
-          - 894b7a0ff48d40028922310c64c6500a
-          - abc29df4dca54ef3b3656aa2d198e5f8
-          - 2ac6abdffd374ec693ae18b9aa7e0623
-        - condition: state
-          entity: input_select.huis_gebied
-          state: Energie
-  - type: grid
-    column_span: 2
-    cards:
-    - type: custom:apexcharts-card
-      header:
-        show: true
-        title: Thuisbatterij, laatste 24 uur
-        show_states: true
-        colorize_states: true
-      graph_span: 24h
-      yaxis:
-      - min: 0
-        max: 100
-        decimals: 0
-      apex_config:
-        chart:
-          height: 200
-        xaxis:
-          labels:
-            datetimeFormatter:
-              hour: HH:mm
-        tooltip:
-          x:
-            format: HH:mm
-      series:
-      - entity: sensor.thuisbatterij_laadtoestand_grafiek
-        name: Laadtoestand
-        type: area
-        color: '#43a047'
-        unit: '%'
-        float_precision: 0
-        group_by:
-          func: last
-          duration: 5min
-        extend_to: now
-        stroke_width: 2
-        opacity: 0.3
-      grid_options:
-        columns: 12
-        rows: 5
-    - type: custom:mushroom-template-card
-      entity: sensor.thuisbatterij_vermogen
-      primary: '{% set w = states(''sensor.thuisbatterij_vermogen'') | float(''none'') %}{% if w is not number %}Laden / ontladen{% elif w > 50 %}Laden{% elif w < -50 %}Ontladen{% else %}In rust{% endif %}'
-      secondary: '{% set w = states(''sensor.thuisbatterij_vermogen'') | float(''none'') %}{% if w is not number %}Nog niet aangesloten{% else %}{% set a = w | abs %}{% set fw = (a | round(0) | int) ~ '' W'' if a < 1000 else ((a / 1000) | round(1) | string | replace(''.'', '','')) ~ '' kW'' %}{{ fw }}{% endif %}'
-      icon: '{% set w = states(''sensor.thuisbatterij_vermogen'') | float(''none'') %}{{ ''mdi:battery-off-outline'' if w is not number else ''mdi:battery-arrow-up'' if w > 50 else ''mdi:battery-arrow-down'' if w < -50 else ''mdi:battery-outline'' }}'
-      color: '{% set w = states(''sensor.thuisbatterij_vermogen'') | float(''none'') %}{{ ''disabled'' if w is not number else ''green'' if w > 50 else ''orange'' if w < -50 else ''blue-grey'' }}'
-      tap_action:
-        action: more-info
-      grid_options:
-        columns: 12
-    - type: heading
-      heading: Zelfvoorzienend
-      icon: mdi:home-lightning-bolt-outline
-      heading_style: subtitle
-      grid_options:
-        columns: 12
-    - type: custom:mushroom-template-card
-      entity: sensor.zelfvoorzienend_vandaag
-      primary: '{% set v = states(''sensor.zelfvoorzienend_vandaag'') %}{{ (v | float | round(0) | int) ~ ''%'' if v | is_number else ''-'' }}'
-      secondary: Vandaag
-      icon: mdi:calendar-today
-      color: '{% set v = states(''sensor.zelfvoorzienend_vandaag'') %}{{ ''disabled'' if not v | is_number else ''green'' if v | float >= 60 else ''light-green'' if v | float >= 40 else ''amber'' if v | float >= 20 else ''orange'' }}'
-      vertical: true
-      tap_action:
-        action: more-info
-      grid_options:
-        columns: 4
-      card_mod:
-        style: 'ha-card { --card-primary-font-size: 20px; --card-primary-line-height: 26px; --ha-tile-info-primary-font-size: 20px; --ha-tile-info-primary-line-height: 26px; --tile-info-primary-font-size: 20px; --tile-info-primary-line-height: 26px; }'
-    - type: custom:mushroom-template-card
-      entity: sensor.zelfvoorzienend_7_dagen
-      primary: '{% set v = states(''sensor.zelfvoorzienend_7_dagen'') %}{{ (v | float | round(0) | int) ~ ''%'' if v | is_number else ''-'' }}'
-      secondary: 7 dagen
-      icon: mdi:calendar-week
-      color: '{% set v = states(''sensor.zelfvoorzienend_7_dagen'') %}{{ ''disabled'' if not v | is_number else ''green'' if v | float >= 60 else ''light-green'' if v | float >= 40 else ''amber'' if v | float >= 20 else ''orange'' }}'
-      vertical: true
-      tap_action:
-        action: more-info
-      grid_options:
-        columns: 4
-      card_mod:
-        style: 'ha-card { --card-primary-font-size: 20px; --card-primary-line-height: 26px; --ha-tile-info-primary-font-size: 20px; --ha-tile-info-primary-line-height: 26px; --tile-info-primary-font-size: 20px; --tile-info-primary-line-height: 26px; }'
-    - type: custom:mushroom-template-card
-      entity: sensor.zelfvoorzienend_dit_jaar
-      primary: '{% set v = states(''sensor.zelfvoorzienend_dit_jaar'') %}{{ (v | float | round(0) | int) ~ ''%'' if v | is_number else ''-'' }}'
-      secondary: Dit jaar
-      icon: mdi:calendar-check
-      color: '{% set v = states(''sensor.zelfvoorzienend_dit_jaar'') %}{{ ''disabled'' if not v | is_number else ''green'' if v | float >= 60 else ''light-green'' if v | float >= 40 else ''amber'' if v | float >= 20 else ''orange'' }}'
-      vertical: true
-      tap_action:
-        action: more-info
-      grid_options:
-        columns: 4
-      card_mod:
-        style: 'ha-card { --card-primary-font-size: 20px; --card-primary-line-height: 26px; --ha-tile-info-primary-font-size: 20px; --ha-tile-info-primary-line-height: 26px; --tile-info-primary-font-size: 20px; --tile-info-primary-line-height: 26px; }'
-    - type: custom:mushroom-template-card
-      entity: switch.heavy_duty_switch
-      primary: Jacuzzi
-      secondary: '{% set w = states(''sensor.heavy_duty_switch_electric_consumption_w'') | float(-1) %}{% set fw = (w | round(0) | int) ~ '' W'' if w < 1000 else ((w / 1000) | round(1) | string | replace(''.'', '','')) ~ '' kW'' %}{% if is_state(''switch.heavy_duty_switch'', ''unavailable'') %}Niet bereikbaar{% elif not is_state(''switch.heavy_duty_switch'', ''on'') %}Uit{% elif w < 0 %}Aan, verbruik onbekend{% elif w >= 1500 %}Aan, verwarmt ({{ fw }}){% elif w >= 20 %}Aan, verwarmt niet, pomp draait ({{ fw }}){% else %}Aan, verwarmt niet{% endif %}'
-      icon: mdi:hot-tub
-      color: '{{ ''deep-orange'' if is_state(''switch.heavy_duty_switch'', ''on'') and states(''sensor.heavy_duty_switch_electric_consumption_w'') | float(0) >= 1500 else ''blue'' if is_state(''switch.heavy_duty_switch'', ''on'') else ''disabled'' }}'
-      badge_icon: '{{ ''mdi:fire'' if is_state(''switch.heavy_duty_switch'', ''on'') and states(''sensor.heavy_duty_switch_electric_consumption_w'') | float(0) >= 1500 else '''' }}'
-      badge_color: red
-      tap_action:
-        action: toggle
-        confirmation:
-          text: Jacuzzi aan- of uitzetten? Uit betekent ook geen verwarming en filtering.
-      hold_action:
-        action: more-info
-      grid_options:
-        columns: 12
-      multiline_secondary: true
     visibility:
     - condition: or
       conditions:
@@ -3828,11 +3965,11 @@ views:
     - type: custom:apexcharts-card
       header:
         show: true
-        title: Dynamic ESS laadplan (komende 12 uur)
+        title: Dynamic ESS laadplan
         show_states: false
-      graph_span: 12h
+      graph_span: 48h
       span:
-        start: hour
+        start: day
       now:
         show: true
         label: Nu
@@ -3864,8 +4001,22 @@ views:
             datetimeFormatter:
               hour: HH:mm
         tooltip:
+          shared: true
+          intersect: false
           x:
             format: ddd HH:mm
+          y:
+            formatter: |-
+              EVAL:function(value, opts) {
+                if (value === null || value === undefined) return undefined;
+                if (opts.seriesIndex === 0) return '<strong>' + Number(value).toLocaleString('nl-NL', {minimumFractionDigits: 3, maximumFractionDigits: 3}) + ' \u20ac/kWh</strong>';
+                return '<strong>' + Math.round(value) + '%</strong>';
+              }
+          enabledOnSeries:
+          - 0
+          - 1
+        markers:
+          size: 0
       series:
       - entity: sensor.zonneplan_current_quarter_hourly_electricity_tariff
         name: Prijs
@@ -3876,13 +4027,11 @@ views:
         float_precision: 3
         opacity: 0.35
         data_generator: |-
-          const sl = (hass.states['sensor.dynamic_ess_plan'] || {attributes:{}}).attributes.slots || [];
-          if (!sl.length) return [];
-          const a = sl[0].ts * 1000;
-          const b = sl[sl.length - 1].ts * 1000 + 900000;
-          return (entity.attributes.forecast || [])
-            .map(r => [new Date(r.start_date).getTime(), r.price_tax_included.amount / 10000000])
-            .filter(p => p[0] >= a && p[0] <= b);
+          const q = 900000, from = Math.ceil(new Date(start).getTime() / q) * q, to = new Date(end).getTime();
+          // Both series on the same quarter-hour grid over the whole span, so the shared tooltip always finds both.
+          const grid = []; for (let t = from; t < to; t += q) grid.push(t);
+          const fc = (entity.attributes.forecast || []).map(r => [new Date(r.start_date).getTime(), r.end_date ? new Date(r.end_date).getTime() : null, r.price_tax_included.amount / 10000000]);
+          return grid.map(t => { const f = fc.find(r => r[0] <= t && t < (r[1] || r[0] + q)); return [t, f ? f[2] : null]; });
         show:
           legend_value: false
       - entity: sensor.dynamic_ess_plan
@@ -3895,10 +4044,44 @@ views:
         float_precision: 0
         stroke_width: 3
         data_generator: |-
-          const sl = entity.attributes.slots || [];
-          return sl.map(s => [s.ts * 1000, s.soc]);
+          const q = 900000, from = Math.ceil(new Date(start).getTime() / q) * q, to = new Date(end).getTime();
+          const grid = []; for (let t = from; t < to; t += q) grid.push(t);
+          // Now and ahead: the plan (48 slots, 12 hours). Earlier today: the target each quarter had while it ran, kept by
+          // sensor.dynamic_ess_doel_soc. Outside both the line is empty.
+          const plan = new Map((entity.attributes.slots || []).map(s => [s.ts * 1000, s.soc]));
+          const past = new Map(((hass.states['sensor.dynamic_ess_doel_soc'] || {attributes: {}}).attributes.vandaag || []).map(p => [p[0] * 1000, p[1]]));
+          return grid.map(t => [t, plan.has(t) ? plan.get(t) : past.has(t) ? past.get(t) : null]);
         show:
           legend_value: false
+        extend_to: false
+      - entity: sensor.zonneplan_current_quarter_hourly_electricity_tariff
+        name: Schaal
+        type: line
+        color: '#4c8bf5'
+        stroke_width: 0
+        opacity: 0
+        extend_to: false
+        show:
+          in_legend: false
+          legend_value: false
+        data_generator: |-
+          // Price axis: 4 round steps around the quarter prices in view, at least half a step below the cheapest one.
+          // Same rule in 'Stroomprijs vandaag en morgen' and 'Dynamic ESS laadplan', so both charts always get the same scale.
+          const t0 = new Date(start).getTime(), t1 = new Date(end).getTime();
+          const p = (entity.attributes.forecast || []).map(r => [new Date(r.start_date).getTime(), r.price_tax_included.amount / 10000000])
+            .filter(r => r[0] + 900000 > t0 && r[0] < t1).map(r => r[1]);
+          let min = null, max = null;
+          if (p.length) {
+            const lo = Math.min(...p), hi = Math.max(...p);
+            for (const s of [0.05, 0.1, 0.2, 0.25, 0.5, 1]) {
+              min = Math.round(Math.floor((lo - s / 2) / s) * s * 100) / 100; max = Math.round((min + 4 * s) * 100) / 100;
+              if (max >= hi) break;
+            }
+          }
+          // Invisible helper, on the same quarter grid as the other series (shared tooltip).
+          const q = 900000, grid = []; for (let t = Math.ceil(t0 / q) * q; t < t1; t += q) grid.push(t);
+          return grid.map((t, i) => [t, i === 0 ? min : i === grid.length - 1 ? max : null]);
+        yaxis_id: prijs
       grid_options:
         columns: full
     - type: custom:apexcharts-card
@@ -3994,21 +4177,245 @@ views:
   - type: grid
     cards:
     - type: heading
-      heading: Laatste 8 uur
+      heading: Energieverbruik laatste 8 uur
       heading_style: title
       icon: mdi:chart-line
-    - type: history-graph
-      entities:
-      - entity: sensor.electricity_meter_power_consumption_nosun
-      hours_to_show: 8
+    - type: custom:apexcharts-card
+      header:
+        show: false
+      graph_span: 8h
+      update_interval: 5min
+      yaxis:
+      - id: kw
+        min: 0
+        decimals: 2
+        apex_config:
+          title:
+            text: kW
+          tickAmount: 4
+          labels:
+            formatter: 'EVAL:function(v) { return v === null || v === undefined ? '''' : String(+Number(v).toFixed(2)); }'
+      - id: gas
+        opposite: true
+        min: 0
+        decimals: 2
+        apex_config:
+          title:
+            text: m³/h
+          tickAmount: 4
+          labels:
+            formatter: 'EVAL:function(v) { return v === null || v === undefined ? '''' : String(+Number(v).toFixed(2)); }'
+      series:
+      - entity: sensor.huisverbruik_vermogen
+        name: Stroom
+        type: line
+        color: '#4c8bf5'
+        yaxis_id: kw
+        stroke_width: 2
+        extend_to: false
+        show:
+          legend_value: false
+        data_generator: |-
+          // One shared fetch for all three lines: 5-minute means from the long-term statistics (light on the panel).
+          const ids = ['sensor.huisverbruik_vermogen', 'sensor.laadpaal_power', 'sensor.gasverbruik_nu', 'sensor.heavy_duty_switch_electric_consumption_w'];
+          const c = window.__huis8u;
+          if (!c || Date.now() - c.t > 60000) window.__huis8u = { t: Date.now(), p: hass.callWS({ type: 'recorder/statistics_during_period',
+            start_time: new Date(start).toISOString(), end_time: new Date(end).toISOString(), statistic_ids: ids,
+            period: '5minute', types: ['mean'], units: { power: 'kW' } }) };
+          const r = await window.__huis8u.p;
+          const m = id => new Map((r[id] || []).map(s => [typeof s.start === 'number' ? s.start : Date.parse(s.start), s.mean]));
+          const huis = m(ids[0]), auto = m(ids[1]), gas = m(ids[2]), jac = m(ids[3]);
+          // The same 5-minute grid for all three lines (shared tooltip), point in the middle of each period.
+          const q = 300000, grid = []; for (let t = Math.ceil(new Date(start).getTime() / q) * q; t < new Date(end).getTime(); t += q) grid.push(t);
+          // Stroom = the house without the car charger and without the Jacuzzi (both are part of huisverbruik).
+          const stroom = t => huis.has(t) && huis.get(t) !== null ? Math.max(0, huis.get(t) - (auto.get(t) || 0) - (jac.get(t) || 0)) : null;
+          const ev = t => auto.has(t) ? auto.get(t) : null;
+          const gasv = t => gas.has(t) ? gas.get(t) : null;
+          const jacuzzi = t => jac.has(t) ? jac.get(t) : null;
+          // Axis top = 4 round steps above zero (labels on the grid lines of both axes).
+          const top = (vals, steps) => { const hi = Math.max(0, ...vals.filter(v => v !== null)); for (const s of steps) if (4 * s >= hi) return 4 * s; return 4 * steps[steps.length - 1]; };
+          return grid.map(t => [t + q / 2, stroom(t)]);
+      - entity: sensor.laadpaal_power
+        name: Auto
+        type: line
+        color: '#e53935'
+        yaxis_id: kw
+        stroke_width: 2
+        extend_to: false
+        show:
+          legend_value: false
+        data_generator: |-
+          // One shared fetch for all three lines: 5-minute means from the long-term statistics (light on the panel).
+          const ids = ['sensor.huisverbruik_vermogen', 'sensor.laadpaal_power', 'sensor.gasverbruik_nu', 'sensor.heavy_duty_switch_electric_consumption_w'];
+          const c = window.__huis8u;
+          if (!c || Date.now() - c.t > 60000) window.__huis8u = { t: Date.now(), p: hass.callWS({ type: 'recorder/statistics_during_period',
+            start_time: new Date(start).toISOString(), end_time: new Date(end).toISOString(), statistic_ids: ids,
+            period: '5minute', types: ['mean'], units: { power: 'kW' } }) };
+          const r = await window.__huis8u.p;
+          const m = id => new Map((r[id] || []).map(s => [typeof s.start === 'number' ? s.start : Date.parse(s.start), s.mean]));
+          const huis = m(ids[0]), auto = m(ids[1]), gas = m(ids[2]), jac = m(ids[3]);
+          // The same 5-minute grid for all three lines (shared tooltip), point in the middle of each period.
+          const q = 300000, grid = []; for (let t = Math.ceil(new Date(start).getTime() / q) * q; t < new Date(end).getTime(); t += q) grid.push(t);
+          // Stroom = the house without the car charger and without the Jacuzzi (both are part of huisverbruik).
+          const stroom = t => huis.has(t) && huis.get(t) !== null ? Math.max(0, huis.get(t) - (auto.get(t) || 0) - (jac.get(t) || 0)) : null;
+          const ev = t => auto.has(t) ? auto.get(t) : null;
+          const gasv = t => gas.has(t) ? gas.get(t) : null;
+          const jacuzzi = t => jac.has(t) ? jac.get(t) : null;
+          // Axis top = 4 round steps above zero (labels on the grid lines of both axes).
+          const top = (vals, steps) => { const hi = Math.max(0, ...vals.filter(v => v !== null)); for (const s of steps) if (4 * s >= hi) return 4 * s; return 4 * steps[steps.length - 1]; };
+          return grid.map(t => [t + q / 2, ev(t)]);
+      - entity: sensor.heavy_duty_switch_electric_consumption_w
+        name: Jacuzzi
+        type: line
+        color: '#26a69a'
+        yaxis_id: kw
+        stroke_width: 2
+        extend_to: false
+        show:
+          legend_value: false
+        data_generator: |-
+          // One shared fetch for all three lines: 5-minute means from the long-term statistics (light on the panel).
+          const ids = ['sensor.huisverbruik_vermogen', 'sensor.laadpaal_power', 'sensor.gasverbruik_nu', 'sensor.heavy_duty_switch_electric_consumption_w'];
+          const c = window.__huis8u;
+          if (!c || Date.now() - c.t > 60000) window.__huis8u = { t: Date.now(), p: hass.callWS({ type: 'recorder/statistics_during_period',
+            start_time: new Date(start).toISOString(), end_time: new Date(end).toISOString(), statistic_ids: ids,
+            period: '5minute', types: ['mean'], units: { power: 'kW' } }) };
+          const r = await window.__huis8u.p;
+          const m = id => new Map((r[id] || []).map(s => [typeof s.start === 'number' ? s.start : Date.parse(s.start), s.mean]));
+          const huis = m(ids[0]), auto = m(ids[1]), gas = m(ids[2]), jac = m(ids[3]);
+          // The same 5-minute grid for all three lines (shared tooltip), point in the middle of each period.
+          const q = 300000, grid = []; for (let t = Math.ceil(new Date(start).getTime() / q) * q; t < new Date(end).getTime(); t += q) grid.push(t);
+          // Stroom = the house without the car charger and without the Jacuzzi (both are part of huisverbruik).
+          const stroom = t => huis.has(t) && huis.get(t) !== null ? Math.max(0, huis.get(t) - (auto.get(t) || 0) - (jac.get(t) || 0)) : null;
+          const ev = t => auto.has(t) ? auto.get(t) : null;
+          const gasv = t => gas.has(t) ? gas.get(t) : null;
+          const jacuzzi = t => jac.has(t) ? jac.get(t) : null;
+          // Axis top = 4 round steps above zero (labels on the grid lines of both axes).
+          const top = (vals, steps) => { const hi = Math.max(0, ...vals.filter(v => v !== null)); for (const s of steps) if (4 * s >= hi) return 4 * s; return 4 * steps[steps.length - 1]; };
+          return grid.map(t => [t + q / 2, jacuzzi(t)]);
+      - entity: sensor.gasverbruik_nu
+        name: Gas
+        type: line
+        color: '#8d6e63'
+        yaxis_id: gas
+        stroke_width: 2
+        extend_to: false
+        show:
+          legend_value: false
+        data_generator: |-
+          // One shared fetch for all three lines: 5-minute means from the long-term statistics (light on the panel).
+          const ids = ['sensor.huisverbruik_vermogen', 'sensor.laadpaal_power', 'sensor.gasverbruik_nu', 'sensor.heavy_duty_switch_electric_consumption_w'];
+          const c = window.__huis8u;
+          if (!c || Date.now() - c.t > 60000) window.__huis8u = { t: Date.now(), p: hass.callWS({ type: 'recorder/statistics_during_period',
+            start_time: new Date(start).toISOString(), end_time: new Date(end).toISOString(), statistic_ids: ids,
+            period: '5minute', types: ['mean'], units: { power: 'kW' } }) };
+          const r = await window.__huis8u.p;
+          const m = id => new Map((r[id] || []).map(s => [typeof s.start === 'number' ? s.start : Date.parse(s.start), s.mean]));
+          const huis = m(ids[0]), auto = m(ids[1]), gas = m(ids[2]), jac = m(ids[3]);
+          // The same 5-minute grid for all three lines (shared tooltip), point in the middle of each period.
+          const q = 300000, grid = []; for (let t = Math.ceil(new Date(start).getTime() / q) * q; t < new Date(end).getTime(); t += q) grid.push(t);
+          // Stroom = the house without the car charger and without the Jacuzzi (both are part of huisverbruik).
+          const stroom = t => huis.has(t) && huis.get(t) !== null ? Math.max(0, huis.get(t) - (auto.get(t) || 0) - (jac.get(t) || 0)) : null;
+          const ev = t => auto.has(t) ? auto.get(t) : null;
+          const gasv = t => gas.has(t) ? gas.get(t) : null;
+          const jacuzzi = t => jac.has(t) ? jac.get(t) : null;
+          // Axis top = 4 round steps above zero (labels on the grid lines of both axes).
+          const top = (vals, steps) => { const hi = Math.max(0, ...vals.filter(v => v !== null)); for (const s of steps) if (4 * s >= hi) return 4 * s; return 4 * steps[steps.length - 1]; };
+          return grid.map(t => [t + q / 2, gasv(t)]);
+      - entity: sensor.huisverbruik_vermogen
+        name: Schaal kW
+        type: line
+        color: '#4c8bf5'
+        yaxis_id: kw
+        stroke_width: 0
+        opacity: 0
+        extend_to: false
+        show:
+          in_legend: false
+          legend_value: false
+        data_generator: |-
+          // One shared fetch for all three lines: 5-minute means from the long-term statistics (light on the panel).
+          const ids = ['sensor.huisverbruik_vermogen', 'sensor.laadpaal_power', 'sensor.gasverbruik_nu', 'sensor.heavy_duty_switch_electric_consumption_w'];
+          const c = window.__huis8u;
+          if (!c || Date.now() - c.t > 60000) window.__huis8u = { t: Date.now(), p: hass.callWS({ type: 'recorder/statistics_during_period',
+            start_time: new Date(start).toISOString(), end_time: new Date(end).toISOString(), statistic_ids: ids,
+            period: '5minute', types: ['mean'], units: { power: 'kW' } }) };
+          const r = await window.__huis8u.p;
+          const m = id => new Map((r[id] || []).map(s => [typeof s.start === 'number' ? s.start : Date.parse(s.start), s.mean]));
+          const huis = m(ids[0]), auto = m(ids[1]), gas = m(ids[2]), jac = m(ids[3]);
+          // The same 5-minute grid for all three lines (shared tooltip), point in the middle of each period.
+          const q = 300000, grid = []; for (let t = Math.ceil(new Date(start).getTime() / q) * q; t < new Date(end).getTime(); t += q) grid.push(t);
+          // Stroom = the house without the car charger and without the Jacuzzi (both are part of huisverbruik).
+          const stroom = t => huis.has(t) && huis.get(t) !== null ? Math.max(0, huis.get(t) - (auto.get(t) || 0) - (jac.get(t) || 0)) : null;
+          const ev = t => auto.has(t) ? auto.get(t) : null;
+          const gasv = t => gas.has(t) ? gas.get(t) : null;
+          const jacuzzi = t => jac.has(t) ? jac.get(t) : null;
+          // Axis top = 4 round steps above zero (labels on the grid lines of both axes).
+          const top = (vals, steps) => { const hi = Math.max(0, ...vals.filter(v => v !== null)); for (const s of steps) if (4 * s >= hi) return 4 * s; return 4 * steps[steps.length - 1]; };
+          const m4 = top(grid.flatMap(t => [stroom(t), ev(t), jacuzzi(t)]), [0.5, 1, 2, 2.5, 3, 4, 5, 10]);
+          return grid.map((t, i) => [t + q / 2, i === 0 ? 0 : i === 1 ? m4 : null]);
+      - entity: sensor.huisverbruik_vermogen
+        name: Schaal gas
+        type: line
+        color: '#4c8bf5'
+        yaxis_id: gas
+        stroke_width: 0
+        opacity: 0
+        extend_to: false
+        show:
+          in_legend: false
+          legend_value: false
+        data_generator: |-
+          // One shared fetch for all three lines: 5-minute means from the long-term statistics (light on the panel).
+          const ids = ['sensor.huisverbruik_vermogen', 'sensor.laadpaal_power', 'sensor.gasverbruik_nu', 'sensor.heavy_duty_switch_electric_consumption_w'];
+          const c = window.__huis8u;
+          if (!c || Date.now() - c.t > 60000) window.__huis8u = { t: Date.now(), p: hass.callWS({ type: 'recorder/statistics_during_period',
+            start_time: new Date(start).toISOString(), end_time: new Date(end).toISOString(), statistic_ids: ids,
+            period: '5minute', types: ['mean'], units: { power: 'kW' } }) };
+          const r = await window.__huis8u.p;
+          const m = id => new Map((r[id] || []).map(s => [typeof s.start === 'number' ? s.start : Date.parse(s.start), s.mean]));
+          const huis = m(ids[0]), auto = m(ids[1]), gas = m(ids[2]), jac = m(ids[3]);
+          // The same 5-minute grid for all three lines (shared tooltip), point in the middle of each period.
+          const q = 300000, grid = []; for (let t = Math.ceil(new Date(start).getTime() / q) * q; t < new Date(end).getTime(); t += q) grid.push(t);
+          // Stroom = the house without the car charger and without the Jacuzzi (both are part of huisverbruik).
+          const stroom = t => huis.has(t) && huis.get(t) !== null ? Math.max(0, huis.get(t) - (auto.get(t) || 0) - (jac.get(t) || 0)) : null;
+          const ev = t => auto.has(t) ? auto.get(t) : null;
+          const gasv = t => gas.has(t) ? gas.get(t) : null;
+          const jacuzzi = t => jac.has(t) ? jac.get(t) : null;
+          // Axis top = 4 round steps above zero (labels on the grid lines of both axes).
+          const top = (vals, steps) => { const hi = Math.max(0, ...vals.filter(v => v !== null)); for (const s of steps) if (4 * s >= hi) return 4 * s; return 4 * steps[steps.length - 1]; };
+          const m4 = top(grid.map(gasv), [0.05, 0.1, 0.2, 0.25, 0.3, 0.5, 1]);
+          return grid.map((t, i) => [t + q / 2, i === 0 ? 0 : i === 1 ? m4 : null]);
+      apex_config:
+        chart:
+          height: 260
+        legend:
+          show: true
+        xaxis:
+          labels:
+            datetimeFormatter:
+              hour: HH:mm
+        markers:
+          size: 0
+        tooltip:
+          shared: true
+          intersect: false
+          enabledOnSeries:
+          - 0
+          - 1
+          - 2
+          - 3
+          x:
+            format: HH:mm
+          y:
+            formatter: |-
+              EVAL:function(value, opts) {
+                if (value === null || value === undefined) return undefined;
+                const gas = opts.seriesIndex === 3;
+                return '<strong>' + Number(value).toLocaleString('nl-NL', {minimumFractionDigits: gas ? 2 : 1, maximumFractionDigits: gas ? 2 : 1}) + (gas ? ' m\u00b3/h' : ' kW') + '</strong>';
+              }
       grid_options:
-        columns: 12
-    - type: history-graph
-      entities:
-      - entity: sensor.gas_real_time_consumption
-      hours_to_show: 8
-      grid_options:
-        columns: 12
+        columns: full
     column_span: 2
     visibility:
     - condition: or
@@ -4163,71 +4570,250 @@ views:
           entity: input_select.huis_gebied
           state: Patiotuin
   - type: grid
+    column_span: 2
+    visibility:
+    - condition: or
+      conditions:
+      - condition: and
+        conditions:
+        - condition: user
+          users:
+          - 8f70184f2108442b99645629523864f3
+        - condition: state
+          entity: input_select.huis_gebied_paneel
+          state: Muziek
+      - condition: and
+        conditions:
+        - condition: user
+          users:
+          - 894b7a0ff48d40028922310c64c6500a
+          - abc29df4dca54ef3b3656aa2d198e5f8
+          - 2ac6abdffd374ec693ae18b9aa7e0623
+        - condition: state
+          entity: input_select.huis_gebied
+          state: Muziek
+    - condition: state
+      entity: sensor.onkyo_bron
+      state: Spotify
+    - condition: state
+      entity: media_player.onkyo
+      state:
+      - playing
+      - paused
+      - buffering
     cards:
     - type: heading
       heading: Nu
       icon: mdi:play-circle-outline
       heading_style: title
+    - type: custom:mushroom-template-card
+      entity: media_player.onkyo
+      picture: '{{ state_attr(''media_player.onkyo'', ''entity_picture'') or '''' }}'
+      icon: mdi:music
+      color: green
+      primary: ''
+      secondary: ''
+      vertical: true
+      fill_container: true
+      tap_action:
+        action: more-info
+      hold_action:
+        action: more-info
+      grid_options:
+        columns: 4
+        rows: 2
+      visibility:
+      - condition: state
+        entity: sensor.onkyo_bron
+        state: Spotify
+      - condition: state
+        entity: media_player.onkyo
+        state:
+        - playing
+        - paused
+        - buffering
+      card_mod:
+        style:
+          .: 'ha-card { height: 100%; } .container, .row, .content { height: 100% !important; padding: 0 !important; justify-content: center; align-items: center; } ha-tile-info { display: none; }'
+          ha-tile-icon$: '.container { width: 104px !important; height: 104px !important; border-radius: 10px !important; } img { width: 104px !important; height: 104px !important; object-fit: cover; border-radius: 10px; } ::slotted(img) { width: 104px !important; height: 104px !important; object-fit: cover; border-radius: 10px; }'
+    - type: custom:mushroom-template-card
+      entity: media_player.onkyo
+      icon: ''
+      color: green
+      primary: '{{ state_attr(''media_player.onkyo'', ''media_title'') or ''Muziek'' }}'
+      secondary: '{% set a = state_attr(''media_player.onkyo'', ''media_artist'') %}{% set v = state_attr(''media_player.tx_nr809_2'', ''volume_level'') %}{{ a or ''Spotify'' }}{{ '' (gepauzeerd)'' if is_state(''media_player.onkyo'', ''paused'') else '''' }}{% if is_state(''media_player.tx_nr809_2'', ''on'') and v is not none %}, volume {{ (v * 100) | round(0) | int }}{% endif %}'
+      tap_action:
+        action: more-info
+      hold_action:
+        action: more-info
+      visibility:
+      - condition: state
+        entity: sensor.onkyo_bron
+        state: Spotify
+      - condition: state
+        entity: media_player.onkyo
+        state:
+        - playing
+        - paused
+        - buffering
+      grid_options:
+        columns: 20
+    - type: custom:mushroom-template-card
+      icon: mdi:power
+      color: red
+      vertical: true
+      tap_action:
+        action: perform-action
+        perform_action: script.muziek_uit
+        confirmation:
+          text: Muziek uit?
+      hold_action:
+        action: none
+      grid_options:
+        columns: 3
+      visibility:
+      - condition: state
+        entity: sensor.onkyo_bron
+        state: Spotify
+      - condition: state
+        entity: media_player.onkyo
+        state:
+        - playing
+        - paused
+        - buffering
     - type: custom:mushroom-media-player-card
       entity: media_player.onkyo
-      name: Spotify
-      icon: mdi:spotify
-      use_media_info: true
+      icon_type: none
+      primary_info: none
+      secondary_info: none
       media_controls:
       - previous
       - play_pause_stop
       - next
-      grid_options:
-        columns: 12
-    - type: custom:mushroom-template-card
-      entity: media_player.tx_nr809_2
-      icon: '{{ {''TV'': ''mdi:television'', ''Spotify'': ''mdi:spotify'', ''Game'': ''mdi:controller'', ''Uit'': ''mdi:speaker-off''}.get(states(''sensor.onkyo_bron''), ''mdi:speaker'') }}'
-      color: '{{ ''green'' if states(''sensor.onkyo_bron'') == ''Spotify'' else ''disabled'' if states(''sensor.onkyo_bron'') in [''Uit'', ''onbekend''] else ''blue'' }}'
-      primary: Onkyo
-      secondary: '{% set v = state_attr(''media_player.tx_nr809_2'', ''volume_level'') %}{{ states(''sensor.onkyo_bron'') }}{{ '', volume '' ~ ((v * 100) | round(0) | int) if is_state(''media_player.tx_nr809_2'', ''on'') and v is not none else '''' }}'
+      volume_controls: []
+      collapsible_controls: false
+      fill_container: true
       tap_action:
-        action: more-info
-      grid_options:
-        columns: 12
-    - type: custom:mushroom-media-player-card
-      entity: media_player.tx_nr809_2
-      name: Onkyo
-      icon: mdi:speaker
-      media_controls:
-      - on_off
-      volume_controls:
-      - volume_buttons
-      - volume_set
-      show_volume_level: false
-      grid_options:
-        columns: 12
-      icon_type: none
-      primary_info: none
-      secondary_info: none
-    - type: custom:mushroom-template-card
-      primary: Bladeren
-      icon: mdi:folder-music-outline
-      secondary: '{{ ''Blader door je Spotify-bibliotheek'' if (state_attr(''media_player.woonkamer_spotify'', ''supported_features'') | int(0)) | bitwise_and(131072) else ''Start eerst een playlist, dan kun je bladeren'' }}'
-      color: '{{ ''green'' if (state_attr(''media_player.woonkamer_spotify'', ''supported_features'') | int(0)) | bitwise_and(131072) else ''disabled'' }}'
-      tap_action:
-        action: more-info
-      grid_options:
-        columns: 12
-      entity: media_player.woonkamer_spotify
-    - type: custom:mushroom-template-card
-      primary: Alle playlists
-      secondary: 54 playlists, A tot Z
-      icon: mdi:playlist-music
-      color: green
+        action: none
       hold_action:
         action: none
       grid_options:
-        columns: 12
+        columns: 7
+      visibility:
+      - condition: state
+        entity: sensor.onkyo_bron
+        state: Spotify
+      - condition: state
+        entity: media_player.onkyo
+        state:
+        - playing
+        - paused
+        - buffering
+    - type: custom:mushroom-media-player-card
+      entity: media_player.tx_nr809_2
+      icon_type: none
+      primary_info: none
+      secondary_info: none
+      media_controls: []
+      volume_controls:
+      - volume_set
+      collapsible_controls: false
+      fill_container: true
       tap_action:
-        action: navigate
-        navigation_path: /huis-camera/muziek-alle
+        action: none
+      hold_action:
+        action: none
+      grid_options:
+        columns: 4
+      visibility:
+      - condition: state
+        entity: sensor.onkyo_bron
+        state: Spotify
+      - condition: state
+        entity: media_player.onkyo
+        state:
+        - playing
+        - paused
+        - buffering
+    - type: custom:mushroom-template-card
+      icon: mdi:volume-minus
+      vertical: true
+      tap_action:
+        action: perform-action
+        perform_action: script.onkyo_volume_stap
+        data:
+          richting: omlaag
+      hold_action:
+        action: none
+      grid_options:
+        columns: 3
+      visibility:
+      - condition: state
+        entity: sensor.onkyo_bron
+        state: Spotify
+      - condition: state
+        entity: media_player.onkyo
+        state:
+        - playing
+        - paused
+        - buffering
+      card_mod:
+        style: 'ha-card { height: 100%; } .container, .row, .content { height: 100% !important; justify-content: center; align-items: center; } ha-tile-info { display: none; }'
+      primary: ''
+      secondary: ''
+      multiline_secondary: false
+    - type: custom:mushroom-template-card
+      icon: mdi:volume-plus
+      vertical: true
+      tap_action:
+        action: perform-action
+        perform_action: script.onkyo_volume_stap
+        data:
+          richting: omhoog
+      hold_action:
+        action: none
+      grid_options:
+        columns: 3
+      visibility:
+      - condition: state
+        entity: sensor.onkyo_bron
+        state: Spotify
+      - condition: state
+        entity: media_player.onkyo
+        state:
+        - playing
+        - paused
+        - buffering
+      card_mod:
+        style: 'ha-card { height: 100%; } .container, .row, .content { height: 100% !important; justify-content: center; align-items: center; } ha-tile-info { display: none; }'
+      primary: ''
+      secondary: ''
+      multiline_secondary: false
+  - type: grid
+    visibility:
+    - condition: or
+      conditions:
+      - condition: and
+        conditions:
+        - condition: user
+          users:
+          - 8f70184f2108442b99645629523864f3
+        - condition: state
+          entity: input_select.huis_gebied_paneel
+          state: Muziek
+      - condition: and
+        conditions:
+        - condition: user
+          users:
+          - 894b7a0ff48d40028922310c64c6500a
+          - abc29df4dca54ef3b3656aa2d198e5f8
+          - 2ac6abdffd374ec693ae18b9aa7e0623
+        - condition: state
+          entity: input_select.huis_gebied
+          state: Muziek
+    cards:
     - type: heading
-      heading: Favorites
+      heading: Favourite Playlists
       icon: mdi:heart-outline
       heading_style: title
     - type: custom:mushroom-template-card
@@ -4242,9 +4828,19 @@ views:
         action: none
       grid_options:
         columns: 4
+        rows: auto
       picture: https://mosaic.scdn.co/300/ab67616d00001e02391fb92df2912e6749b9ba3cab67616d00001e024ae1c4c5c45aabe565499163ab67616d00001e027028981d09d2e5833c9c78adab67616d00001e02f6c46838e4425ea96e2562fe
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
     - type: custom:mushroom-template-card
-      primary: Easy Listening Tracks
+      primary: Easy Listening
       vertical: true
       tap_action:
         action: perform-action
@@ -4255,7 +4851,17 @@ views:
         action: none
       grid_options:
         columns: 4
+        rows: auto
       picture: https://mosaic.scdn.co/300/ab67616d00001e024205b816277c7f9dba098d28ab67616d00001e027c7dd2c7457b6eb2306a7358ab67616d00001e02b11bdc91cb9ac6b14f5c1daeab67616d00001e02eee34366abb293c4e1511779
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
     - type: custom:mushroom-template-card
       primary: Fav Rock Tracks
       vertical: true
@@ -4268,7 +4874,17 @@ views:
         action: none
       grid_options:
         columns: 4
-      picture: https://image-cdn-fa.spotifycdn.com/image/ab67706c0000da84a813a223cd7ae9d8498c163c
+        rows: auto
+      picture: https://image-cdn-ak.spotifycdn.com/image/ab67706c0000da84a813a223cd7ae9d8498c163c
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
     - type: custom:mushroom-template-card
       primary: Party Tracks
       vertical: true
@@ -4281,7 +4897,17 @@ views:
         action: none
       grid_options:
         columns: 4
+        rows: auto
       picture: https://mosaic.scdn.co/300/ab67616d00001e02303ae66195b6feba7022698bab67616d00001e023cfe68887b539afa3e20479eab67616d00001e028e7451dfba6465648f80dca3ab67616d00001e02d92e9516eac56b5982a7543a
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
     - type: custom:mushroom-template-card
       primary: Dinner with Friends
       vertical: true
@@ -4295,8 +4921,19 @@ views:
         action: none
       grid_options:
         columns: 4
+        rows: auto
       icon: mdi:silverware-variant
       color: green
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
+      picture: https://image-cdn-ak.spotifycdn.com/image/ab67706c0000da844f2eb97db1bc5e0bf6e37dc1
     - type: custom:mushroom-template-card
       primary: Romantic Dinner
       vertical: true
@@ -4309,7 +4946,17 @@ views:
         action: none
       grid_options:
         columns: 4
+        rows: auto
       picture: https://image-cdn-fa.spotifycdn.com/image/ab67706c0000da84d853968cdd67a41ef7e8718d
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
     - type: custom:mushroom-template-card
       primary: Kerst Hits 2026
       vertical: true
@@ -4323,8 +4970,530 @@ views:
         action: none
       grid_options:
         columns: 4
+        rows: auto
       icon: mdi:pine-tree
       color: green
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
+      picture: https://i.scdn.co/image/ab67706f00000002b44781c26f23b2387832ae01
+    - type: custom:mushroom-template-card
+      primary: Alle playlists
+      icon: mdi:playlist-music
+      color: green
+      hold_action:
+        action: none
+      grid_options:
+        columns: 4
+        rows: auto
+      tap_action:
+        action: navigate
+        navigation_path: /huis-camera/muziek-alle
+      vertical: true
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
+    - type: custom:mushroom-template-card
+      primary: Zoeken
+      icon: mdi:magnify
+      color: green
+      hold_action:
+        action: none
+      grid_options:
+        columns: 4
+        rows: auto
+      tap_action:
+        action: fire-dom-event
+        huis_popup: zoeken
+      vertical: true
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
+  - type: grid
+    visibility:
+    - condition: or
+      conditions:
+      - condition: and
+        conditions:
+        - condition: user
+          users:
+          - 8f70184f2108442b99645629523864f3
+        - condition: state
+          entity: input_select.huis_gebied_paneel
+          state: Muziek
+      - condition: and
+        conditions:
+        - condition: user
+          users:
+          - 894b7a0ff48d40028922310c64c6500a
+          - abc29df4dca54ef3b3656aa2d198e5f8
+          - 2ac6abdffd374ec693ae18b9aa7e0623
+        - condition: state
+          entity: input_select.huis_gebied
+          state: Muziek
+    cards:
+    - type: heading
+      heading: Rock / Metal / Alternative
+      icon: mdi:guitar-electric
+      heading_style: title
+    - type: custom:mushroom-template-card
+      primary: RHCP
+      vertical: true
+      tap_action:
+        action: perform-action
+        perform_action: script.muziek_woonkamer
+        data:
+          playlist: spotify:playlist:<SPOTIFY_ID>
+      hold_action:
+        action: none
+      grid_options:
+        columns: 4
+        rows: auto
+      picture: https://image-cdn-ak.spotifycdn.com/image/ab67706c0000da8456bc2f5682fd7fdb56fc8b03
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
+    - type: custom:mushroom-template-card
+      primary: Muse
+      vertical: true
+      tap_action:
+        action: perform-action
+        perform_action: script.muziek_woonkamer
+        data:
+          playlist: spotify:playlist:<SPOTIFY_ID>
+      hold_action:
+        action: none
+      grid_options:
+        columns: 4
+        rows: auto
+      picture: https://image-cdn-fa.spotifycdn.com/image/ab67706c0000da8468be9c54e098e17fd888d516
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
+    - type: custom:mushroom-template-card
+      primary: Audioslave
+      vertical: true
+      tap_action:
+        action: perform-action
+        perform_action: script.muziek_woonkamer
+        data:
+          playlist: spotify:playlist:<SPOTIFY_ID>
+      hold_action:
+        action: none
+      grid_options:
+        columns: 4
+        rows: auto
+      picture: https://image-cdn-fa.spotifycdn.com/image/ab67706c0000da841ab5840269a61642896fc7d9
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
+    - type: custom:mushroom-template-card
+      primary: The Offspring
+      vertical: true
+      tap_action:
+        action: perform-action
+        perform_action: script.muziek_woonkamer
+        data:
+          playlist: spotify:playlist:<SPOTIFY_ID>
+      hold_action:
+        action: none
+      grid_options:
+        columns: 4
+        rows: auto
+      picture: https://image-cdn-fa.spotifycdn.com/image/ab67706c0000da84a4175f701d1068e7ddad407c
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
+    - type: custom:mushroom-template-card
+      primary: Golden Earring
+      vertical: true
+      tap_action:
+        action: perform-action
+        perform_action: script.muziek_woonkamer
+        data:
+          playlist: spotify:playlist:<SPOTIFY_ID>
+      hold_action:
+        action: none
+      grid_options:
+        columns: 4
+        rows: auto
+      picture: https://image-cdn-fa.spotifycdn.com/image/ab67706c0000da84c5cf0c85e4266fa4b6d26a4d
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
+    - type: custom:mushroom-template-card
+      primary: Alanis Morissette
+      vertical: true
+      tap_action:
+        action: perform-action
+        perform_action: script.muziek_woonkamer
+        data:
+          playlist: spotify:playlist:<SPOTIFY_ID>
+      hold_action:
+        action: none
+      grid_options:
+        columns: 4
+        rows: auto
+      picture: https://image-cdn-ak.spotifycdn.com/image/ab67706c0000da84c945c82410555fa59cc0988f
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
+    - type: custom:mushroom-template-card
+      primary: Metallica
+      vertical: true
+      tap_action:
+        action: perform-action
+        perform_action: script.muziek_woonkamer
+        data:
+          playlist: spotify:playlist:<SPOTIFY_ID>
+      hold_action:
+        action: none
+      grid_options:
+        columns: 4
+        rows: auto
+      picture: https://image-cdn-fa.spotifycdn.com/image/ab67706c0000da8480f2d2acafc94aff47d622bb
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
+    - type: custom:mushroom-template-card
+      primary: Iron Maiden
+      vertical: true
+      tap_action:
+        action: perform-action
+        perform_action: script.muziek_woonkamer
+        data:
+          playlist: spotify:playlist:<SPOTIFY_ID>
+      hold_action:
+        action: none
+      grid_options:
+        columns: 4
+        rows: auto
+      picture: https://image-cdn-ak.spotifycdn.com/image/ab67706c0000da84c0e82de0a7e6accf27979c0c
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
+    - type: custom:mushroom-template-card
+      primary: System of a Down
+      vertical: true
+      tap_action:
+        action: perform-action
+        perform_action: script.muziek_woonkamer
+        data:
+          playlist: spotify:playlist:<SPOTIFY_ID>
+      hold_action:
+        action: none
+      grid_options:
+        columns: 4
+        rows: auto
+      picture: https://image-cdn-fa.spotifycdn.com/image/ab67706c0000da84a723d0174eaed895cfca4bc7
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
+  - type: grid
+    cards:
+    - type: heading
+      heading: Top Artists
+      icon: mdi:account-music
+      heading_style: title
+      card_mod:
+        style: 'ha-card { margin-top: 12px !important; }'
+    - type: custom:mushroom-template-card
+      primary: '{% set i = (state_attr(''sensor.spotify_top_artiesten'', ''items'') or []) %}{{ i[0].name if i | count > 0 else '''' }}'
+      picture: '{% set i = (state_attr(''sensor.spotify_top_artiesten'', ''items'') or []) %}{{ i[0].image or '''' if i | count > 0 else '''' }}'
+      icon: mdi:account-music
+      vertical: true
+      tap_action:
+        action: perform-action
+        perform_action: script.muziek_spotify_tegel
+        data:
+          bron: sensor.spotify_top_artiesten
+          nummer: 0
+      hold_action:
+        action: none
+      grid_options:
+        columns: 4
+        rows: auto
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
+    - type: custom:mushroom-template-card
+      primary: '{% set i = (state_attr(''sensor.spotify_top_artiesten'', ''items'') or []) %}{{ i[1].name if i | count > 1 else '''' }}'
+      picture: '{% set i = (state_attr(''sensor.spotify_top_artiesten'', ''items'') or []) %}{{ i[1].image or '''' if i | count > 1 else '''' }}'
+      icon: mdi:account-music
+      vertical: true
+      tap_action:
+        action: perform-action
+        perform_action: script.muziek_spotify_tegel
+        data:
+          bron: sensor.spotify_top_artiesten
+          nummer: 1
+      hold_action:
+        action: none
+      grid_options:
+        columns: 4
+        rows: auto
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
+    - type: custom:mushroom-template-card
+      primary: '{% set i = (state_attr(''sensor.spotify_top_artiesten'', ''items'') or []) %}{{ i[2].name if i | count > 2 else '''' }}'
+      picture: '{% set i = (state_attr(''sensor.spotify_top_artiesten'', ''items'') or []) %}{{ i[2].image or '''' if i | count > 2 else '''' }}'
+      icon: mdi:account-music
+      vertical: true
+      tap_action:
+        action: perform-action
+        perform_action: script.muziek_spotify_tegel
+        data:
+          bron: sensor.spotify_top_artiesten
+          nummer: 2
+      hold_action:
+        action: none
+      grid_options:
+        columns: 4
+        rows: auto
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
+    - type: custom:mushroom-template-card
+      primary: '{% set i = (state_attr(''sensor.spotify_top_artiesten'', ''items'') or []) %}{{ i[3].name if i | count > 3 else '''' }}'
+      picture: '{% set i = (state_attr(''sensor.spotify_top_artiesten'', ''items'') or []) %}{{ i[3].image or '''' if i | count > 3 else '''' }}'
+      icon: mdi:account-music
+      vertical: true
+      tap_action:
+        action: perform-action
+        perform_action: script.muziek_spotify_tegel
+        data:
+          bron: sensor.spotify_top_artiesten
+          nummer: 3
+      hold_action:
+        action: none
+      grid_options:
+        columns: 4
+        rows: auto
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
+    - type: custom:mushroom-template-card
+      primary: '{% set i = (state_attr(''sensor.spotify_top_artiesten'', ''items'') or []) %}{{ i[4].name if i | count > 4 else '''' }}'
+      picture: '{% set i = (state_attr(''sensor.spotify_top_artiesten'', ''items'') or []) %}{{ i[4].image or '''' if i | count > 4 else '''' }}'
+      icon: mdi:account-music
+      vertical: true
+      tap_action:
+        action: perform-action
+        perform_action: script.muziek_spotify_tegel
+        data:
+          bron: sensor.spotify_top_artiesten
+          nummer: 4
+      hold_action:
+        action: none
+      grid_options:
+        columns: 4
+        rows: auto
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
+    - type: custom:mushroom-template-card
+      primary: '{% set i = (state_attr(''sensor.spotify_top_artiesten'', ''items'') or []) %}{{ i[5].name if i | count > 5 else '''' }}'
+      picture: '{% set i = (state_attr(''sensor.spotify_top_artiesten'', ''items'') or []) %}{{ i[5].image or '''' if i | count > 5 else '''' }}'
+      icon: mdi:account-music
+      vertical: true
+      tap_action:
+        action: perform-action
+        perform_action: script.muziek_spotify_tegel
+        data:
+          bron: sensor.spotify_top_artiesten
+          nummer: 5
+      hold_action:
+        action: none
+      grid_options:
+        columns: 4
+        rows: auto
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
+    - type: custom:mushroom-template-card
+      primary: '{% set i = (state_attr(''sensor.spotify_top_artiesten'', ''items'') or []) %}{{ i[6].name if i | count > 6 else '''' }}'
+      picture: '{% set i = (state_attr(''sensor.spotify_top_artiesten'', ''items'') or []) %}{{ i[6].image or '''' if i | count > 6 else '''' }}'
+      icon: mdi:account-music
+      vertical: true
+      tap_action:
+        action: perform-action
+        perform_action: script.muziek_spotify_tegel
+        data:
+          bron: sensor.spotify_top_artiesten
+          nummer: 6
+      hold_action:
+        action: none
+      grid_options:
+        columns: 4
+        rows: auto
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
+    - type: custom:mushroom-template-card
+      primary: '{% set i = (state_attr(''sensor.spotify_top_artiesten'', ''items'') or []) %}{{ i[7].name if i | count > 7 else '''' }}'
+      picture: '{% set i = (state_attr(''sensor.spotify_top_artiesten'', ''items'') or []) %}{{ i[7].image or '''' if i | count > 7 else '''' }}'
+      icon: mdi:account-music
+      vertical: true
+      tap_action:
+        action: perform-action
+        perform_action: script.muziek_spotify_tegel
+        data:
+          bron: sensor.spotify_top_artiesten
+          nummer: 7
+      hold_action:
+        action: none
+      grid_options:
+        columns: 4
+        rows: auto
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
+    - type: custom:mushroom-template-card
+      primary: '{% set i = (state_attr(''sensor.spotify_top_artiesten'', ''items'') or []) %}{{ i[8].name if i | count > 8 else '''' }}'
+      picture: '{% set i = (state_attr(''sensor.spotify_top_artiesten'', ''items'') or []) %}{{ i[8].image or '''' if i | count > 8 else '''' }}'
+      icon: mdi:account-music
+      vertical: true
+      tap_action:
+        action: perform-action
+        perform_action: script.muziek_spotify_tegel
+        data:
+          bron: sensor.spotify_top_artiesten
+          nummer: 8
+      hold_action:
+        action: none
+      grid_options:
+        columns: 4
+        rows: auto
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
     visibility:
     - condition: or
       conditions:
@@ -4349,233 +5518,236 @@ views:
   - type: grid
     cards:
     - type: heading
-      heading: Rock / Metal / Alternative
-      icon: mdi:guitar-electric
+      heading: Recently Played
+      icon: mdi:history
       heading_style: title
+      card_mod:
+        style: 'ha-card { margin-top: 12px !important; }'
     - type: custom:mushroom-template-card
-      primary: Red Hot Chili Peppers
+      primary: '{% set i = (state_attr(''sensor.spotify_onlangs_gespeeld'', ''items'') or []) %}{{ i[0].name if i | count > 0 else '''' }}'
+      picture: '{% set i = (state_attr(''sensor.spotify_onlangs_gespeeld'', ''items'') or []) %}{{ i[0].image or '''' if i | count > 0 else '''' }}'
+      icon: mdi:album
       vertical: true
       tap_action:
         action: perform-action
-        perform_action: script.muziek_woonkamer
+        perform_action: script.muziek_spotify_tegel
         data:
-          playlist: spotify:playlist:<SPOTIFY_ID>
+          bron: sensor.spotify_onlangs_gespeeld
+          nummer: 0
       hold_action:
         action: none
       grid_options:
         columns: 4
-      picture: https://image-cdn-fa.spotifycdn.com/image/ab67706c0000da8456bc2f5682fd7fdb56fc8b03
+        rows: auto
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
     - type: custom:mushroom-template-card
-      primary: Muse
+      primary: '{% set i = (state_attr(''sensor.spotify_onlangs_gespeeld'', ''items'') or []) %}{{ i[1].name if i | count > 1 else '''' }}'
+      picture: '{% set i = (state_attr(''sensor.spotify_onlangs_gespeeld'', ''items'') or []) %}{{ i[1].image or '''' if i | count > 1 else '''' }}'
+      icon: mdi:album
       vertical: true
       tap_action:
         action: perform-action
-        perform_action: script.muziek_woonkamer
+        perform_action: script.muziek_spotify_tegel
         data:
-          playlist: spotify:playlist:<SPOTIFY_ID>
+          bron: sensor.spotify_onlangs_gespeeld
+          nummer: 1
       hold_action:
         action: none
       grid_options:
         columns: 4
-      picture: https://image-cdn-fa.spotifycdn.com/image/ab67706c0000da8468be9c54e098e17fd888d516
+        rows: auto
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
     - type: custom:mushroom-template-card
-      primary: Audioslave
+      primary: '{% set i = (state_attr(''sensor.spotify_onlangs_gespeeld'', ''items'') or []) %}{{ i[2].name if i | count > 2 else '''' }}'
+      picture: '{% set i = (state_attr(''sensor.spotify_onlangs_gespeeld'', ''items'') or []) %}{{ i[2].image or '''' if i | count > 2 else '''' }}'
+      icon: mdi:album
       vertical: true
       tap_action:
         action: perform-action
-        perform_action: script.muziek_woonkamer
+        perform_action: script.muziek_spotify_tegel
         data:
-          playlist: spotify:playlist:<SPOTIFY_ID>
+          bron: sensor.spotify_onlangs_gespeeld
+          nummer: 2
       hold_action:
         action: none
       grid_options:
         columns: 4
-      picture: https://mosaic.scdn.co/300/ab67616d00001e0207301dd5fedf5ad64cde4882ab67616d00001e0255280797e907795bb2f4537bab67616d00001e027e03b018aae3c7b2ec7ebfc7ab67616d00001e02a7292b6863258e889b78d787
+        rows: auto
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
     - type: custom:mushroom-template-card
-      primary: The Offspring
+      primary: '{% set i = (state_attr(''sensor.spotify_onlangs_gespeeld'', ''items'') or []) %}{{ i[3].name if i | count > 3 else '''' }}'
+      picture: '{% set i = (state_attr(''sensor.spotify_onlangs_gespeeld'', ''items'') or []) %}{{ i[3].image or '''' if i | count > 3 else '''' }}'
+      icon: mdi:album
       vertical: true
       tap_action:
         action: perform-action
-        perform_action: script.muziek_woonkamer
+        perform_action: script.muziek_spotify_tegel
         data:
-          playlist: spotify:playlist:<SPOTIFY_ID>
+          bron: sensor.spotify_onlangs_gespeeld
+          nummer: 3
       hold_action:
         action: none
       grid_options:
         columns: 4
-      picture: https://image-cdn-fa.spotifycdn.com/image/ab67706c0000da84a4175f701d1068e7ddad407c
+        rows: auto
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
     - type: custom:mushroom-template-card
-      primary: Golden Earring
+      primary: '{% set i = (state_attr(''sensor.spotify_onlangs_gespeeld'', ''items'') or []) %}{{ i[4].name if i | count > 4 else '''' }}'
+      picture: '{% set i = (state_attr(''sensor.spotify_onlangs_gespeeld'', ''items'') or []) %}{{ i[4].image or '''' if i | count > 4 else '''' }}'
+      icon: mdi:album
       vertical: true
       tap_action:
         action: perform-action
-        perform_action: script.muziek_woonkamer
+        perform_action: script.muziek_spotify_tegel
         data:
-          playlist: spotify:playlist:<SPOTIFY_ID>
+          bron: sensor.spotify_onlangs_gespeeld
+          nummer: 4
       hold_action:
         action: none
       grid_options:
         columns: 4
-      picture: https://mosaic.scdn.co/300/ab67616d00001e0220f4f53285f13cf1b2be1910ab67616d00001e024bf20468457ab45db5f73018ab67616d00001e02d83da9806cbbb930aa735534ab67616d00001e02e2f9f2753ef283c703b9a6da
+        rows: auto
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
     - type: custom:mushroom-template-card
-      primary: Alanis Morissette
+      primary: '{% set i = (state_attr(''sensor.spotify_onlangs_gespeeld'', ''items'') or []) %}{{ i[5].name if i | count > 5 else '''' }}'
+      picture: '{% set i = (state_attr(''sensor.spotify_onlangs_gespeeld'', ''items'') or []) %}{{ i[5].image or '''' if i | count > 5 else '''' }}'
+      icon: mdi:album
       vertical: true
       tap_action:
         action: perform-action
-        perform_action: script.muziek_woonkamer
+        perform_action: script.muziek_spotify_tegel
         data:
-          playlist: spotify:playlist:<SPOTIFY_ID>
+          bron: sensor.spotify_onlangs_gespeeld
+          nummer: 5
       hold_action:
         action: none
       grid_options:
         columns: 4
-      picture: https://mosaic.scdn.co/300/ab67616d00001e02242e643ea07118ecf677a6efab67616d00001e024dc8dc04addcaddb34d149d9ab67616d00001e02c694da863eeeae3149c5c590ab67616d00001e02d78336d6cea76829a83069f9
+        rows: auto
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
     - type: custom:mushroom-template-card
-      primary: Metallica
+      primary: '{% set i = (state_attr(''sensor.spotify_onlangs_gespeeld'', ''items'') or []) %}{{ i[6].name if i | count > 6 else '''' }}'
+      picture: '{% set i = (state_attr(''sensor.spotify_onlangs_gespeeld'', ''items'') or []) %}{{ i[6].image or '''' if i | count > 6 else '''' }}'
+      icon: mdi:album
       vertical: true
       tap_action:
         action: perform-action
-        perform_action: script.muziek_woonkamer
+        perform_action: script.muziek_spotify_tegel
         data:
-          playlist: spotify:playlist:<SPOTIFY_ID>
+          bron: sensor.spotify_onlangs_gespeeld
+          nummer: 6
       hold_action:
         action: none
       grid_options:
         columns: 4
-      picture: https://mosaic.scdn.co/300/ab67616d00001e024c9fc157cd0b0ce4196f9aebab67616d00001e02668e3aca3167e6e569a9aa20ab67616d00001e029ad3e9959f48d513886b8933ab67616d00001e02d30fcf6340831edbafb45e38
+        rows: auto
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
     - type: custom:mushroom-template-card
-      primary: Iron Maiden
+      primary: '{% set i = (state_attr(''sensor.spotify_onlangs_gespeeld'', ''items'') or []) %}{{ i[7].name if i | count > 7 else '''' }}'
+      picture: '{% set i = (state_attr(''sensor.spotify_onlangs_gespeeld'', ''items'') or []) %}{{ i[7].image or '''' if i | count > 7 else '''' }}'
+      icon: mdi:album
       vertical: true
       tap_action:
         action: perform-action
-        perform_action: script.muziek_woonkamer
+        perform_action: script.muziek_spotify_tegel
         data:
-          playlist: spotify:playlist:<SPOTIFY_ID>
+          bron: sensor.spotify_onlangs_gespeeld
+          nummer: 7
       hold_action:
         action: none
       grid_options:
         columns: 4
-      picture: https://image-cdn-fa.spotifycdn.com/image/ab67706c0000da84c0e82de0a7e6accf27979c0c
+        rows: auto
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
     - type: custom:mushroom-template-card
-      primary: System of a Down
+      primary: '{% set i = (state_attr(''sensor.spotify_onlangs_gespeeld'', ''items'') or []) %}{{ i[8].name if i | count > 8 else '''' }}'
+      picture: '{% set i = (state_attr(''sensor.spotify_onlangs_gespeeld'', ''items'') or []) %}{{ i[8].image or '''' if i | count > 8 else '''' }}'
+      icon: mdi:album
       vertical: true
       tap_action:
         action: perform-action
-        perform_action: script.muziek_woonkamer
+        perform_action: script.muziek_spotify_tegel
         data:
-          playlist: spotify:playlist:<SPOTIFY_ID>
+          bron: sensor.spotify_onlangs_gespeeld
+          nummer: 8
       hold_action:
         action: none
       grid_options:
         columns: 4
-      picture: https://image-cdn-fa.spotifycdn.com/image/ab67706c0000da84a723d0174eaed895cfca4bc7
-    - type: custom:mushroom-template-card
-      primary: Rammstein
-      vertical: true
-      tap_action:
-        action: perform-action
-        perform_action: script.muziek_woonkamer
-        data:
-          playlist: spotify:playlist:<SPOTIFY_ID>
-      hold_action:
-        action: none
-      grid_options:
-        columns: 4
-      picture: https://image-cdn-fa.spotifycdn.com/image/ab67706c0000da84cafdbf24f3e349ce4f85d006
-    - type: heading
-      heading: Podcasts
-      icon: mdi:podcast
-      heading_style: title
-    - type: custom:mushroom-template-card
-      primary: Tweakers Podcast
-      vertical: true
-      tap_action:
-        action: perform-action
-        perform_action: script.muziek_woonkamer
-        data:
-          playlist: spotify:show:5KBDbMwU6N9aMDFek3BPAP
-          shuffle: false
-          random: false
-      hold_action:
-        action: none
-      grid_options:
-        columns: 4
-      picture: https://i.scdn.co/image/ab6765630000ba8a5f178c76e38505dd0fc75a44
-    - type: custom:mushroom-template-card
-      primary: CryptoCast
-      vertical: true
-      tap_action:
-        action: perform-action
-        perform_action: script.muziek_woonkamer
-        data:
-          playlist: spotify:show:6914VCPAYWl9nPClOFrTJA
-          shuffle: false
-          random: false
-      hold_action:
-        action: none
-      grid_options:
-        columns: 4
-      picture: https://i.scdn.co/image/ab6765630000ba8adc0af9c31e67a2ce441c653b
-    - type: custom:mushroom-template-card
-      primary: Ik weet je Wachtwoord
-      vertical: true
-      tap_action:
-        action: perform-action
-        perform_action: script.muziek_woonkamer
-        data:
-          playlist: spotify:show:5EA4Ev2J5dsIeHZoA26NAc
-          shuffle: false
-          random: false
-      hold_action:
-        action: none
-      grid_options:
-        columns: 4
-      picture: https://i.scdn.co/image/ab6765630000ba8a83c57665a718a3b94986dd56
-    - type: custom:mushroom-template-card
-      primary: Satoshi Radio
-      vertical: true
-      tap_action:
-        action: perform-action
-        perform_action: script.muziek_woonkamer
-        data:
-          playlist: spotify:show:3nhDsEwfrFUybBzgMjucTu
-          shuffle: false
-          random: false
-      hold_action:
-        action: none
-      grid_options:
-        columns: 4
-      picture: https://i.scdn.co/image/ab6765630000ba8a4d6f5e5ea03a599fc2fef695
-    - type: custom:mushroom-template-card
-      primary: Turing Station
-      vertical: true
-      tap_action:
-        action: perform-action
-        perform_action: script.muziek_woonkamer
-        data:
-          playlist: spotify:show:033zS7lIIuMkbHENnXAoVF
-          shuffle: false
-          random: false
-      hold_action:
-        action: none
-      grid_options:
-        columns: 4
-      picture: https://i.scdn.co/image/ab6765630000ba8aeff0ea637353ffba6e16131a
-    - type: custom:mushroom-template-card
-      primary: Darknet Diaries
-      vertical: true
-      tap_action:
-        action: perform-action
-        perform_action: script.muziek_woonkamer
-        data:
-          playlist: spotify:show:4XPl3uEEL9hvqMkoZrzbx5
-          shuffle: false
-          random: false
-      hold_action:
-        action: none
-      grid_options:
-        columns: 4
-      picture: https://i.scdn.co/image/ab6765630000ba8ad27c58dc12f1c25fb933dd86
+        rows: auto
+      card_mod:
+        style: |-
+          ha-card { container-type: inline-size; overflow: hidden; height: 122px !important; }
+          .container, .row, .content { padding: 0 !important; margin: 0 !important; height: 100% !important; }
+          .content { gap: 0 !important; position: relative; justify-content: flex-start !important; }
+          ha-tile-icon { --tile-icon-size: 100cqw; --tile-icon-border-radius: 0; --mdc-icon-size: 44px; padding: 0 !important; margin: 0 !important; }
+          .content > :not(ha-tile-icon) { position: absolute !important; left: 0; right: 0; bottom: 0; width: 100%; box-sizing: border-box; padding: 22px 6px 6px !important;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.62) 45%, rgba(0,0,0,.85)); text-shadow: 0 1px 2px rgba(0,0,0,.9); --primary-text-color: #fff; color: #fff; }
+          ha-tile-info span { white-space: normal !important; overflow: hidden !important; text-overflow: clip !important; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 16px !important; text-align: center; overflow-wrap: anywhere; }
     visibility:
     - condition: or
       conditions:

@@ -86,3 +86,202 @@
         accu_kwh: "{{ handel.accu_kwh }}"
         koopprijs: "{{ handel.koop }}"
         verkoopprijs: "{{ handel.verkoop }}"
+
+# Dynamic ESS volgend moment (built 8 Dec 2026 from Koos' Energie list): the next charge or discharge window in the
+# Dynamic ESS plan (sensor.dynamic_ess_plan, 12 hours ahead), for the card next to the battery card on Huis.
+# State: laden / ontladen / niets (nothing in the plan) / onbekend (no plan) / uit (Dynamic ESS off).
+# Attributes: start and eind (HH:MM, local), doel (target SoC at the end), bezig (the window is running now), plan_tot.
+- trigger:
+    - trigger: state
+      entity_id:
+        - sensor.dynamic_ess_plan
+        - select.ac_system_0_dess_mode
+    - trigger: time_pattern
+      minutes: /1
+    - trigger: homeassistant
+      event: start
+    - trigger: event
+      event_type: event_template_reloaded
+  variables:
+    volgend: >-
+      {%- set sl = state_attr('sensor.dynamic_ess_plan', 'slots') or [] -%}
+      {%- set soc = states('sensor.thuisbatterij_laadtoestand') | float(none) -%}
+      {%- set t = as_timestamp(now()) -%}
+      {%- set modus = states('select.ac_system_0_dess_mode') -%}
+      {%- set p = states('sensor.thuisbatterij_vermogen') | float(0) -%}
+      {#- A window: slots where the plan's target SoC rises by at least 1 point (laden) or falls by at least 3 (ontladen: faster
+          than the house alone, so Dynamic ESS sells). Flat slots in between (up to an hour) keep the window open. -#}
+      {%- set ns = namespace(prev=soc, kind=none, start=none, eind=none, doel=none, bezig=false, gap=0, done=false, tot=none) -%}
+      {%- for s in sl if s.ts is number and s.soc is number -%}
+        {%- set ns.tot = s.ts + s.min * 60 -%}
+        {%- if not ns.done and s.ts + s.min * 60 > t -%}
+          {%- set d = s.soc - ns.prev if ns.prev is number else 0 -%}
+          {%- set k = 'laden' if d >= 1 else 'ontladen' if d <= -3 else none -%}
+          {%- if ns.kind is none -%}
+            {%- if k -%}
+              {%- set ns.kind = k -%}{%- set ns.start = s.ts -%}{%- set ns.eind = s.ts + s.min * 60 -%}{%- set ns.doel = s.soc -%}{%- set ns.bezig = s.ts <= t -%}
+            {%- endif -%}
+          {%- elif k == ns.kind -%}
+            {%- set ns.eind = s.ts + s.min * 60 -%}{%- set ns.doel = s.soc -%}{%- set ns.gap = 0 -%}
+          {%- elif k -%}
+            {%- set ns.done = true -%}
+          {%- else -%}
+            {%- set ns.gap = ns.gap + 1 -%}
+            {%- if ns.gap > 4 -%}{%- set ns.done = true -%}{%- endif -%}
+          {%- endif -%}
+        {%- endif -%}
+        {%- set ns.prev = s.soc -%}
+      {%- endfor -%}
+      {#- Already running: the window's first slot is the current one, or it starts within 15 minutes while the battery is
+          already moving that way (a short pause inside a long charge window). -#}
+      {%- set bezig = ns.kind is not none and (ns.bezig or (ns.start - t < 900 and (p > 300 if ns.kind == 'laden' else p < -300))) -%}
+      {%- set hm = '%H:%M' -%}
+      {{ {'actie': 'uit' if modus == 'off' else 'onbekend' if ns.tot is none else ns.kind or 'niets',
+          'bezig': bezig,
+          'start': ns.start | timestamp_custom(hm) if ns.start else none,
+          'eind': ns.eind | timestamp_custom(hm) if ns.eind else none,
+          'doel': ns.doel | round(0) | int if ns.doel is number else none,
+          'plan_tot': ns.tot | timestamp_custom(hm) if ns.tot else none} }}
+  sensor:
+    - name: Dynamic ESS volgend moment
+      unique_id: dynamic_ess_volgend_moment
+      icon: mdi:battery-clock-outline
+      state: "{{ volgend.actie }}"
+      attributes:
+        bezig: "{{ volgend.bezig }}"
+        start: "{{ volgend.start }}"
+        eind: "{{ volgend.eind }}"
+        doel: "{{ volgend.doel }}"
+        plan_tot: "{{ volgend.plan_tot }}"
+
+# Dynamic ESS doel-SoC (built 8 Dec 2026, Koos: show the past hours on the 'Dynamic ESS laadplan' chart too): the target
+# SoC of the current quarter from the plan, and in attribute 'vandaag' the target of every quarter since midnight as
+# [timestamp, soc] (at most 96 pairs), so the chart can draw the earlier hours without loading the plan's history
+# (that is ~1.7 MB a day). A quarter keeps the value of the last plan published during it.
+- trigger:
+    - trigger: state
+      entity_id: sensor.dynamic_ess_plan
+    - trigger: homeassistant
+      event: start
+    - trigger: event
+      event_type: event_template_reloaded
+  variables:
+    doel: >-
+      {%- set me = 'sensor.dynamic_ess_doel_soc' -%}
+      {#- Start list: 8 Dec 2026 00:00-22:15, rebuilt from the recorded plans. Only used the very first time; entries
+          from before midnight are dropped below, so it has no effect after that day. -#}
+      {%- set begin = [[1796684400,11.0],[1796685300,11.0],[1796686200,11.0],[1796687100,11.0],[1796688000,11.0],[1796688900,11.0],[1796689800,11.0],[1796690700,11.0],[1796691600,11.0],[1796692500,18.4],[1796693400,18.3],[1796694300,18.3],[1796695200,18.4],[1796696100,26.4],[1796697000,34.3],[1796697900,42.2],[1796698800,50.1],[1796699700,58.0],[1796700600,65.9],[1796701500,67.3],[1796702400,75.4],[1796703300,82.5],[1796704200,80.9],[1796705100,80.9],[1796706000,89.1],[1796706900,86.9],[1796707800,91.8],[1796708700,91.8],[1796709600,99.6],[1796710500,95.5],[1796711400,95.5],[1796712300,95.4],[1796713200,95.4],[1796714100,95.3],[1796715000,94.8],[1796715900,94.1],[1796716800,93.6],[1796717700,93.0],[1796718600,90.8],[1796719500,88.3],[1796720400,88.2],[1796721300,88.1],[1796722200,87.8],[1796723100,87.6],[1796724000,87.6],[1796724900,87.6],[1796725800,87.7],[1796726700,87.8],[1796727600,87.9],[1796728500,87.7],[1796729400,86.6],[1796730300,84.1],[1796731200,83.9],[1796732100,83.7],[1796733000,83.0],[1796733900,82.8],[1796734800,82.4],[1796735700,82.2],[1796736600,81.9],[1796737500,80.9],[1796738400,80.5],[1796739300,79.5],[1796740200,78.8],[1796741100,78.0],[1796742000,77.1],[1796742900,76.2],[1796743800,75.3],[1796744700,64.9],[1796745600,65.4],[1796746500,62.9],[1796747400,59.7],[1796748300,49.1],[1796749200,46.4],[1796750100,36.8],[1796751000,27.6],[1796751900,17.7],[1796752800,16.8],[1796753700,16.2],[1796754600,15.1],[1796755500,14.6],[1796756400,13.9],[1796757300,13.3],[1796758200,12.9],[1796759100,12.4],[1796760000,11.8],[1796760900,11.2],[1796761800,11.0],[1796762700,11.0],[1796763600,11.0]] -%}
+      {%- set sl = state_attr('sensor.dynamic_ess_plan', 'slots') or [] -%}
+      {%- set q = (as_timestamp(now()) // 900 * 900) | int -%}
+      {%- set nu = sl | selectattr('ts', 'eq', q) | map(attribute='soc') | first | default(none) -%}
+      {%- set oud = state_attr(me, 'vandaag') -%}
+      {%- set oud = oud if oud is list else begin -%}
+      {%- set middernacht = as_timestamp(today_at()) -%}
+      {%- set ns = namespace(l=[]) -%}
+      {%- for p in oud if p[0] >= middernacht and p[0] != q -%}{%- set ns.l = ns.l + [p] -%}{%- endfor -%}
+      {%- if nu is number -%}{%- set ns.l = ns.l + [[q, nu]] -%}{%- endif -%}
+      {{ {'nu': nu, 'vandaag': ns.l} }}
+  sensor:
+    - name: Dynamic ESS doel-SoC
+      unique_id: dynamic_ess_doel_soc
+      icon: mdi:battery-sync-outline
+      unit_of_measurement: "%"
+      state_class: measurement
+      state: "{{ doel.nu }}"
+      availability: "{{ doel.nu is number }}"
+      attributes:
+        vandaag: "{{ doel.vandaag }}"
+
+# Besparing Victron (built 11 Dec 2026, Koos: 'a counter telling me the total amount I saved with the entire Victron
+# setup'). Every 5 minutes: what the house would have paid buying ALL its electricity from the grid (no panels, no
+# battery), minus what it really paid. Running total in EUR since the Victron went live (3 Dec 2026 15:05), split in:
+#   zon_eigen_gebruik  solar used straight in the house, at the buy price of that moment
+#   zon_teruggeleverd  solar sent to the grid, at the sell price of that moment
+#   thuisbatterij      battery to the house at the buy price + battery to the grid at the sell price
+#                      - grid energy into the battery at the buy price (solar into the battery is free; it earns
+#                      when it comes back out, at the price of that moment)
+# Export is taken from solar first, the rest from the battery. Sell price = buy price until 1 Jan 2027 (salderen),
+# then the quarter's price without energy tax (as sensor.stroomprijs_teruglevering). Charging from the grid costs in
+# its own step and earns back later, so the total can dip while the battery fills from the grid at night.
+# Start values (EUR 22.58 at 2026-12-11 14:40) were rebuilt from HA's 5-minute statistics with this same rule.
+- trigger:
+    - trigger: time_pattern
+      minutes: /5
+  variables:
+    besparing: >-
+      {%- set me = 'sensor.besparing_victron' -%}
+      {%- set tarief = 'sensor.zonneplan_current_quarter_hourly_electricity_tariff' -%}
+      {%- set begin = {"delen": {"zon_eigen_gebruik": 4.3476, "zon_teruggeleverd": 0.5324, "thuisbatterij": 17.705}, "tellers": {"imp": 59490.643, "exp": 18729.525, "laad": 134.8, "ontlaad": 108.67, "zonac": 11.86}} -%}
+      {%- set ids = {
+        'imp': ['sensor.electricity_meter_energy_consumption_tarif_1', 'sensor.electricity_meter_energy_consumption_tarif_2'],
+        'exp': ['sensor.electricity_meter_energy_production_tarif_1', 'sensor.electricity_meter_energy_production_tarif_2'],
+        'laad': ['sensor.rs_48_6000_100_l1_ac_in_1_to_inverter', 'sensor.rs_48_6000_100_l2_ac_in_1_to_inverter', 'sensor.rs_48_6000_100_l3_ac_in_1_to_inverter', 'sensor.rs_48_6000_100_l1_ac_out_to_inverter', 'sensor.rs_48_6000_100_l2_ac_out_to_inverter', 'sensor.rs_48_6000_100_l3_ac_out_to_inverter'],
+        'ontlaad': ['sensor.rs_48_6000_100_l1_inverter_to_ac_in_1', 'sensor.rs_48_6000_100_l2_inverter_to_ac_in_1', 'sensor.rs_48_6000_100_l3_inverter_to_ac_in_1', 'sensor.rs_48_6000_100_l1_inverter_to_ac_out', 'sensor.rs_48_6000_100_l2_inverter_to_ac_out', 'sensor.rs_48_6000_100_l3_inverter_to_ac_out'],
+        'zonac': ['sensor.rs_48_6000_100_l1_solar_to_ac_in_1', 'sensor.rs_48_6000_100_l2_solar_to_ac_in_1', 'sensor.rs_48_6000_100_l3_solar_to_ac_in_1', 'sensor.rs_48_6000_100_l1_solar_to_ac_out', 'sensor.rs_48_6000_100_l2_solar_to_ac_out', 'sensor.rs_48_6000_100_l3_solar_to_ac_out']
+      } -%}
+      {%- set last = state_attr(me, 'tellers') -%}
+      {%- set last = last if last is mapping else begin.tellers -%}
+      {%- set deel = state_attr(me, 'delen') -%}
+      {%- set deel = deel if deel is mapping else begin.delen -%}
+      {%- set ns = namespace(now={}, d={}, ok=true) -%}
+      {%- for key, group in ids.items() -%}
+        {%- set vals = group | map('states') | map('float', none) | list -%}
+        {%- if vals | select('none') | list | count > 0 -%}
+          {%- set ns.ok = false -%}
+        {%- else -%}
+          {%- set v = vals | sum -%}
+          {%- set old = last.get(key) -%}
+          {#- A counter that drops to near zero was reset: its new value is new energy. Any other dip only moves the baseline. -#}
+          {%- set dv = (v - old if v >= old else (v if v < old * 0.9 and v < 5 else 0)) if old is number else 0 -%}
+          {%- set ns.now = dict(ns.now, **{key: v | round(3)}) -%}
+          {%- set ns.d = dict(ns.d, **{key: dv}) -%}
+        {%- endif -%}
+      {%- endfor -%}
+      {%- set t = now() - timedelta(seconds=150) -%}
+      {%- set pr = namespace(koop=none, kaal=none) -%}
+      {%- for i in state_attr(tarief, 'forecast') or [] -%}
+        {%- if as_datetime(i.start_date) <= t < as_datetime(i.end_date) -%}
+          {%- set pr.koop = i.price_tax_included.amount / 10000000 -%}
+          {%- set pr.kaal = i.price_tax_excluded.amount / 10000000 if i.price_tax_excluded is defined else none -%}
+        {%- endif -%}
+      {%- endfor -%}
+      {%- set koop = pr.koop if pr.koop is number else states(tarief) | float(none) -%}
+      {%- if now() < as_datetime('2027-01-01T00:00:00+01:00') -%}{%- set verkoop = koop -%}
+      {%- else -%}{%- set verkoop = pr.kaal if pr.kaal is number else states('sensor.stroomprijs_teruglevering') | float(none) -%}{%- endif -%}
+      {%- if ns.ok and koop is number and verkoop is number -%}
+        {%- set d = ns.d -%}
+        {%- set zon_terug = [d.exp, d.zonac] | min -%}
+        {%- set accu_terug = d.exp - zon_terug -%}
+        {%- set stap = {
+          'zon_eigen_gebruik': (d.zonac - zon_terug) * koop,
+          'zon_teruggeleverd': zon_terug * verkoop,
+          'thuisbatterij': (d.ontlaad - accu_terug) * koop + accu_terug * verkoop - d.laad * koop
+        } -%}
+        {%- set ns2 = namespace(delen={}) -%}
+        {%- for k, v in stap.items() -%}
+          {%- set ns2.delen = dict(ns2.delen, **{k: ((deel.get(k) or 0) + v) | round(4)}) -%}
+        {%- endfor -%}
+        {{ {'delen': ns2.delen, 'totaal': (ns2.delen.values() | sum) | round(2), 'tellers': ns.now,
+            'stap': (stap.values() | sum) | round(4), 'koop': koop | round(5), 'verkoop': verkoop | round(5)} }}
+      {%- else -%}
+        {#- A meter or the price is missing: nothing is booked and no counter moves on, so the next complete step takes it all. -#}
+        {{ {'delen': deel, 'totaal': (deel.values() | sum) | round(2), 'tellers': last, 'stap': 0, 'koop': koop, 'verkoop': verkoop} }}
+      {%- endif -%}
+  sensor:
+    - name: Besparing Victron
+      unique_id: besparing_victron
+      icon: mdi:piggy-bank-outline
+      unit_of_measurement: EUR
+      device_class: monetary
+      state_class: total
+      state: "{{ besparing.totaal }}"
+      attributes:
+        zon_eigen_gebruik: "{{ besparing.delen.zon_eigen_gebruik | round(2) }}"
+        zon_teruggeleverd: "{{ besparing.delen.zon_teruggeleverd | round(2) }}"
+        thuisbatterij: "{{ besparing.delen.thuisbatterij | round(2) }}"
+        sinds: "2026-12-03"
+        delen: "{{ besparing.delen }}"
+        tellers: "{{ besparing.tellers }}"
+        laatste_stap: "{{ besparing.stap }}"
+        koopprijs: "{{ besparing.koop }}"
+        verkoopprijs: "{{ besparing.verkoop }}"

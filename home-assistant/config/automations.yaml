@@ -507,12 +507,14 @@
   mode: single
 - id: wandpaneel_fysieke_knoppen
   alias: 'Wandpaneel: fysieke knoppen'
-  description: De vier knoppen van de Shelly Wall Display XL (device Wandpaneel),
+  description: 'De vier knoppen van de Shelly Wall Display XL (device Wandpaneel),
     staand gemonteerd met de knoppen onder het scherm. Knop 1 t/m 4 = van links naar
     rechts = shelly.click kanaal 5, 4, 3, 2 = event.wandpaneel_knop_1 t/m 4 (Shelly
     input 4, 3, 2, 1). Volgorde getest op 1 dec 2026 met een teltest. Wat elke knop
     doet staat in script.wandpaneel_knop_1 t/m 4. De eigen knopacties van het display
-    (volume, relais) staan uit.
+    (volume, relais) staan uit. Terwijl er muziek speelt (sensor.onkyo_bron Spotify
+    en media_player.onkyo playing of buffering) zijn knop 3 en 4 volume: 3 = zachter,
+    4 = harder, 1 dB per druk (script.onkyo_volume_stap).'
   triggers:
   - trigger: event
     event_type: shelly.click
@@ -562,13 +564,41 @@
         id:
         - knop_3
       sequence:
-      - action: script.wandpaneel_knop_3
+      - if:
+        - condition: state
+          entity_id: sensor.onkyo_bron
+          state: Spotify
+        - condition: state
+          entity_id: media_player.onkyo
+          state:
+          - playing
+          - buffering
+        then:
+        - action: script.onkyo_volume_stap
+          data:
+            richting: omlaag
+        else:
+        - action: script.wandpaneel_knop_3
     - conditions:
       - condition: trigger
         id:
         - knop_4
       sequence:
-      - action: script.wandpaneel_knop_4
+      - if:
+        - condition: state
+          entity_id: sensor.onkyo_bron
+          state: Spotify
+        - condition: state
+          entity_id: media_player.onkyo
+          state:
+          - playing
+          - buffering
+        then:
+        - action: script.onkyo_volume_stap
+          data:
+            richting: omhoog
+        else:
+        - action: script.wandpaneel_knop_4
   mode: queued
 - id: regenverwachting_bijwerken
   alias: Regenverwachting bijwerken
@@ -1445,4 +1475,77 @@
       - action: input_boolean.turn_off
         target:
           entity_id: input_boolean.vlag_uit
+  mode: single
+- id: evohome_herstart_na_mislukte_start
+  alias: Evohome herstarten na mislukte start
+  description: 'Evohome (YAML) probeert het na een mislukte eerste login bij Resideo
+    niet opnieuw tot de volgende herstart. Daarom: 10 minuten na de start van Home
+    Assistant (15 minuten na een eigen herstart) kijken of climate.thuis werkt. Zo
+    niet: Home Assistant herstarten, maximaal 3 keer achter elkaar (counter.evohome_herstartpogingen).
+    Lukt het daarna nog steeds niet, dan een melding in Home Assistant (niet op de
+    telefoon) en de teller terug naar 0. Werkt Evohome: teller naar 0 en melding weg.
+    Gebouwd 10 dec 2026.'
+  triggers:
+  - trigger: homeassistant
+    event: start
+  conditions: []
+  actions:
+  - delay:
+      minutes: '{{ 10 if states(''counter.evohome_herstartpogingen'') | int(0) ==
+        0 else 15 }}'
+  - if:
+    - condition: template
+      value_template: '{{ states(''climate.thuis'') not in [''unavailable'', ''unknown'']
+        }}'
+    then:
+    - action: counter.reset
+      target:
+        entity_id: counter.evohome_herstartpogingen
+    - action: persistent_notification.dismiss
+      data:
+        notification_id: evohome_herstart
+    else:
+    - if:
+      - condition: template
+        value_template: '{{ states(''counter.evohome_herstartpogingen'') | int(0)
+          < 3 }}'
+      then:
+      - action: counter.increment
+        target:
+          entity_id: counter.evohome_herstartpogingen
+      - action: logbook.log
+        data:
+          name: Evohome
+          entity_id: climate.thuis
+          message: is niet beschikbaar na de start, herstart Home Assistant (poging
+            {{ states('counter.evohome_herstartpogingen') }} van 3)
+      - action: homeassistant.restart
+      else:
+      - action: persistent_notification.create
+        data:
+          notification_id: evohome_herstart
+          title: Evohome werkt niet
+          message: Evohome is na 3 automatische herstarts nog steeds niet bereikbaar.
+            Waarschijnlijk is de server van Resideo even weg. Herstart Home Assistant
+            later met de hand (Instellingen --> Systeem --> Herstarten).
+      - action: counter.reset
+        target:
+          entity_id: counter.evohome_herstartpogingen
+  mode: single
+- id: rookmelder_garage_laatste_alarm
+  alias: 'Rookmelder garage: laatste alarm onthouden'
+  description: Zet input_datetime.rookmelder_garage_laatste_alarm op het moment dat
+    de rookmelder in de garage echt afgaat (niet bij de test).
+  triggers:
+  - trigger: state
+    entity_id: binary_sensor.frient_a_s_smszb_120
+    from: 'off'
+    to: 'on'
+  conditions: []
+  actions:
+  - action: input_datetime.set_datetime
+    target:
+      entity_id: input_datetime.rookmelder_garage_laatste_alarm
+    data:
+      timestamp: '{{ now().timestamp() }}'
   mode: single

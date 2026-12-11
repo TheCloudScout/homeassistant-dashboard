@@ -46,6 +46,7 @@ rest_command: !include_dir_merge_named rest_commands
 template sneeuw: !include templates/sneeuw.yaml
 template zelfvoorzienend: !include templates/zelfvoorzienend_batterij.yaml
 template prijshandel: !include templates/dynamic_ess_prijshandel.yaml
+template zonnestroom: !include templates/zonnestroom.yaml
 
 # --- Dynamic ESS laadschema (Claude, dec 2026) -------------------------------
 # Leest de 48 geplande kwartierslots rechtstreeks van de Cerbo GX MQTT-broker
