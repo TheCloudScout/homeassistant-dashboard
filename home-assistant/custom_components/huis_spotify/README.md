@@ -1,0 +1,13 @@
+# Huis Spotify
+
+A small custom integration behind the Spotify buttons on the Muziek page of the Huis dashboard. It borrows the Spotify login of [Spotcast](https://github.com/Mincka/spotcast) (its public Web API token) and only uses Spotify's official Web API.
+
+- `sensor.spotify_top_artiesten`: your top artists of the last 4 weeks, filled up from the last 6 months. The dashboard shows 9 of the top 27, a different block every day (fetched at 04:00).
+- `sensor.spotify_onlangs_gespeeld`: the albums and artists you played lately, newest first, filled up with the artists of songs you heard from playlists. Refreshed every 30 minutes.
+- Both keep their list in the attribute `items` (`name`, `uri`, `type`, `image`, `detail`), which isn't recorded.
+- Service `huis_spotify.refresh` fetches both lists right away.
+- Websocket command `huis_spotify/search` (`query`, `limit` 1 to 10): songs, artists and albums in one Spotify search, with covers. The `custom:house-spotify-search-card` in [camera-card.js](../../../www/house/world/camera-card.js) uses it.
+
+Why not Spotify's own "Your top mixes" and "Recommended Stations"? Those only exist in the private home feed of Spotify's apps, behind a query that changes with every web player update. Top artists and recently played are official, so this keeps working.
+
+Install: copy this folder to `/config/custom_components/huis_spotify/`, restart Home Assistant and add "Huis Spotify" under Settings > Devices & services. Spotcast must be set up first; its login needs the scopes `user-top-read` and `user-read-recently-played` (Spotcast asks for both).

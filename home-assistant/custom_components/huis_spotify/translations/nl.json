@@ -1,0 +1,1 @@
+{"config": {"abort": {"single_instance_allowed": "Huis Spotify is already set up."}, "step": {"user": {"title": "Huis Spotify", "description": "Uses the Spotify login of Spotcast."}}}}

@@ -1,0 +1,13 @@
+{
+  "domain": "huis_spotify",
+  "name": "Huis Spotify",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": ["spotcast"],
+  "documentation": "https://github.com/Mincka/spotcast",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "1.1.0"
+}

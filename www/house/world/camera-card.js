@@ -3,7 +3,7 @@ const VIEWPOINTS = ['main-overview', 'car', 'energy', 'back-yard', 'side-yard', 
 // Home Assistant serves /local with a 31-day browser cache. Raise this together with the
 // player.js version in index.html and the resource URL whenever the player changes.
 const PLAYER_VERSION = '21';
-const ACTIVITY = ['pointerdown', 'keydown', 'wheel'];
+const ACTIVITY = ['pointerdown', 'keydown', 'wheel', 'input'];
 const SVG = 'http://www.w3.org/2000/svg';
 const ENTITY_ID = /^[a-z_]+\.[a-z0-9_]+$/;
 // Write only what changed: even an equal text or flag makes the browser lay the card out again.
@@ -106,6 +106,14 @@ const METEOCONS = {
   hail: 'hail', windy: 'wind', 'windy-variant': 'dust-wind', exceptional: 'hurricane',
 };
 
+// popup_test of the camera card: its steps, each with what is left out (see popupTestLook).
+const POPUP_TEST = {
+  popup: [['as it is', {}], ['page behind hidden', {page: true}], ['no radar', {radar: true}], ['still pictures', {motion: true}],
+          ['none of these', {page: true, radar: true, motion: true}]],
+  page: [['as it is', {}], ['no pulses and dashes', {pulse: true}], ['camera hidden', {camera: true}], ['still picture', {iconMotion: true}],
+         ['none of these', {pulse: true, camera: true, iconMotion: true}]],
+};
+
 function meteocon(condition, night) {
   const name = Object.hasOwn(METEOCONS, condition) ? METEOCONS[condition] : undefined;
   return Array.isArray(name) ? name[night ? 1 : 0] : name;
@@ -142,11 +150,32 @@ function stillIcon(url) {
   return STILL_ICONS.get(url);
 }
 
+// weather.fps: the moving icon, drawn only that many times a second. The file goes into the page itself (not an
+// <img>), stands still, and a timer moves its clock on step by step: each step is one redraw instead of 60 a second.
+function steppedIcon(url) {
+  return fetch(url).then(r => (r.ok ? r.text() : Promise.reject(new Error(url)))).then(text => {
+    const svg = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
+    if (svg.localName !== 'svg' || typeof svg.pauseAnimations !== 'function') throw new Error(url);
+    for (const el of svg.querySelectorAll('script, foreignObject')) el.remove();
+    return document.importNode(svg, true);
+  });
+}
+
 // Pop-ups live in their own shadow root in HA's root element, so the theme's variables still apply.
+// sun.sun's next sunrise and sunset, soonest first, as HH:MM in HA's time zone (weather.sun and a pop-up's sun).
+const SUN_EVENTS = {up: {icon: 'mdi:weather-sunset-up', name: 'Zon op'}, down: {icon: 'mdi:weather-sunset-down', name: 'Zon onder'}};
+function sunEvents(sun, zone) {
+  const fmt = d => d.toLocaleTimeString('nl-NL', {hour: '2-digit', minute: '2-digit', ...(zone ? {timeZone: zone} : {})});
+  return [['up', sun?.next_rising], ['down', sun?.next_setting]].map(([kind, iso]) => ({kind, at: new Date(iso)}))
+    .filter(e => !isNaN(e.at)).sort((a, b) => a.at - b.at).map(e => ({...e, text: fmt(e.at)}));
+}
+
 const POPUP_CSS =
   ':host{all:initial}[hidden]{display:none!important}' +
+  // top: true keeps a pop-up at the top of the screen (its first line stays put while its content grows; room for the keyboard).
+  '.backdrop.top{align-items:flex-start}' +
   '.backdrop{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;' +
-  'background:rgba(0,0,0,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);font-family:var(--ha-font-family-body,Roboto,system-ui,sans-serif)}' +
+  'background:rgba(0,0,0,.72);font-family:var(--ha-font-family-body,Roboto,system-ui,sans-serif)}' +
   '.dialog{width:min(640px,100%);max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;border-radius:24px;padding:12px 12px 16px;' +
   'background:var(--primary-background-color,#111);color:var(--primary-text-color,#fff);box-shadow:0 16px 48px rgba(0,0,0,.6);' +
   'display:flex;flex-direction:column;gap:12px;overscroll-behavior:contain}' +
@@ -156,6 +185,9 @@ const POPUP_CSS =
   'display:grid;place-items:center;-webkit-tap-highlight-color:transparent}.close ha-icon{--mdc-icon-size:24px}' +
   '.cards,.box{display:flex;flex-direction:column;gap:12px}.cards:empty{display:none}' +
   '.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}.row>*{min-width:0}' +
+  // sun: true, the next sunrise and sunset in one line right under the title.
+  '.sunline{display:flex;flex-wrap:wrap;align-items:center;gap:6px 28px;padding:0 10px;font-size:16px;line-height:22px}' +
+  '.sunline span{display:inline-flex;align-items:center;gap:8px}.sunline ha-icon{--mdc-icon-size:22px;color:#ffd54f}' +
   '.message{display:flex;flex-direction:column;align-items:center;gap:6px}.text{font-size:16px;line-height:22px}.since{font-size:14px;opacity:.85}' +
   '.big-icon{display:none}.dismiss{display:none}' +
   // The alarm: deep red and bright red, once a second (slow enough to be safe to look at).
@@ -212,6 +244,9 @@ class HouseCameraCard extends HTMLElement {
     this.weatherButton = document.createElement('button');
     this.weatherButton.type = 'button';
     this.weatherButton.className = 'weather';
+    // weather.sun: the next sunrise or sunset (whichever comes first) under the picture.
+    this.sunTimes = document.createElement('div');
+    this.sunTimes.className = 'sun';
     this.weatherButton.addEventListener('click', event => {
       event.stopPropagation();
       if (this.weather?.popup) this.openPopup(this.weather.popup);
@@ -225,6 +260,8 @@ class HouseCameraCard extends HTMLElement {
       if (typeof option === 'string' && option) this.selectArea(option);
       const popup = event.detail?.huis_popup;
       if (typeof popup === 'string' && this.popups?.[popup]) this.openPopup(popup);
+      // A card inside a pop-up closes it with {huis_popup_close: true} (an alarm stays).
+      if (event.detail?.huis_popup_close === true && this.openName && !this.popups?.[this.openName]?.alert) this.closePopup();
     };
     this.onResize = () => { this.applyPin(); this.renderSpots(); };
     this.onActivity = event => {
@@ -361,6 +398,13 @@ class HouseCameraCard extends HTMLElement {
         throw new Error('page_after_move.users must be a list of user names.');
       }
     }
+    const test = config.popup_test;
+    if (test !== undefined && typeof test !== 'boolean') {
+      if (typeof test !== 'object' || test === null || Array.isArray(test)) throw new Error('popup_test must be true or a mapping with users.');
+      if (test.users !== undefined && !(Array.isArray(test.users) && test.users.every(u => typeof u === 'string'))) {
+        throw new Error('popup_test.users must be a list of user names.');
+      }
+    }
     const warm = config.warm_hidden;
     if (warm !== undefined && typeof warm !== 'boolean') {
       if (typeof warm !== 'object' || warm === null || Array.isArray(warm)) throw new Error('warm_hidden must be true or a mapping with after and every.');
@@ -380,7 +424,7 @@ class HouseCameraCard extends HTMLElement {
       }
     }
     if (calm && config.pause_hidden !== true) throw new Error('calm_updates needs pause_hidden: true.');
-    for (const key of ['daynight', 'pin', 'timing_log', 'pause_hidden']) {
+    for (const key of ['daynight', 'pin', 'timing_log', 'pause_hidden', 'layout_log']) {
       if (config[key] !== undefined && typeof config[key] !== 'boolean') throw new Error(key + ' must be true or false.');
     }
     if (config.overlay !== undefined && (typeof config.overlay !== 'object' || !config.overlay.type)) {
@@ -470,6 +514,8 @@ class HouseCameraCard extends HTMLElement {
         if (popup[key] !== undefined && typeof popup[key] !== 'string') throw new Error(key + ' of pop-up ' + name + ' must be text.');
       }
       if (popup.alert !== undefined && typeof popup.alert !== 'boolean') throw new Error('alert must be true or false.');
+      if (popup.sun !== undefined && typeof popup.sun !== 'boolean') throw new Error('sun of pop-up ' + name + ' must be true or false.');
+      if (popup.top !== undefined && typeof popup.top !== 'boolean') throw new Error('top of pop-up ' + name + ' must be true or false.');
       for (const key of ['close_after', 'snooze']) {
         if (popup[key] !== undefined && !(typeof popup[key] === 'number' && popup[key] > 0)) throw new Error(key + ' must be a number of seconds.');
       }
@@ -491,6 +537,9 @@ class HouseCameraCard extends HTMLElement {
         throw new Error('weather.icons must be a folder URL, e.g. /local/house/world/weather/meteocons-line.');
       }
       if (w.animate !== undefined && typeof w.animate !== 'boolean') throw new Error('weather.animate must be true or false.');
+      if (w.sun !== undefined && typeof w.sun !== 'boolean') throw new Error('weather.sun must be true or false.');
+      if (w.fps !== undefined && !(typeof w.fps === 'number' && w.fps >= 1 && w.fps <= 30)) throw new Error('weather.fps must be a number from 1 to 30.');
+      if (w.fps !== undefined && w.animate !== true) throw new Error('weather.fps needs weather.animate: true.');
     }
     const regions = config.regions ?? [];
     if (!Array.isArray(regions)) throw new Error('regions must be a list.');
@@ -511,8 +560,10 @@ class HouseCameraCard extends HTMLElement {
     this.userEntities = userEntities;
     this.idleReturn = idle;
     this.timingLog = config.timing_log === true;
+    this.layoutLog = config.layout_log === true;
     this.pauseHidden = config.pause_hidden === true;
     this.pageAfterMove = after === true ? {} : after || undefined;
+    this.popupTest = test === true ? {} : test || undefined;
     this.warmHidden = warm ? {after: warm.after ?? 60, every: warm.every ?? 300} : undefined;
     this.calmUpdates = calm ? {every: (calm.every ?? 1) * 1000, live: (calm.live ?? 5) * 1000, users: calm.users} : undefined;
     this.daynight = config.daynight;
@@ -543,6 +594,7 @@ class HouseCameraCard extends HTMLElement {
     }
     flows.forEach(flow => add(flow.entity));
     add(this.weather?.entity);
+    if (this.weather?.sun || Object.values(popups).some(popup => popup.sun === true)) add('sun.sun');
     for (const popup of Object.values(popups)) [].concat(popup.open_when ?? []).forEach(when => add(when.entity));
     this.watch = [...watch];
     this.seen = undefined;
@@ -560,8 +612,13 @@ class HouseCameraCard extends HTMLElement {
                               'padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;' +
                               'filter:drop-shadow(0 2px 4px rgba(0,0,0,.5))}.weather.shown{display:block}' +
                               '.weather::before{content:"";position:absolute;inset:-8px}' +
-                              '.weather img{display:block;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none}' +
+                              '.weather img,.weather>svg{display:block;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none}' +
                               '.weather ha-icon{display:flex;width:100%;height:100%;--mdc-icon-size:100%;color:#fff}' +
+                              // weather.sun: one short line under the picture, the next sunrise or sunset.
+                              '.weather .sun{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:2px;display:grid;' +
+                              'grid-template-columns:auto auto;column-gap:4px;align-items:center;color:#fff;' +
+                              'font:600 12px/17px system-ui,sans-serif;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.8)}' +
+                              '.weather .sun ha-icon{width:15px;height:15px;--mdc-icon-size:15px;color:#ffd54f}' +
                               '.spots{position:absolute;inset:0;z-index:1;pointer-events:none}' +
                               '.regions{position:absolute;inset:0;z-index:1;pointer-events:none}' +
                               '.flows{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:hidden}' +
@@ -593,7 +650,8 @@ class HouseCameraCard extends HTMLElement {
                               'gap:4px;padding:4px 10px 4px 7px;border-radius:16px;border:1px solid rgba(255,255,255,.45);' +
                               'background:rgba(12,14,18,.8);color:#fff;font:600 12px/16px system-ui,sans-serif;white-space:nowrap;' +
                               'text-shadow:0 1px 2px rgba(0,0,0,.6);' +
-                              'backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);cursor:pointer;-webkit-tap-highlight-color:transparent}' +
+                              // No blur of the picture behind a bubble: on the wall panel that took more than half of every frame.
+                              'cursor:pointer;-webkit-tap-highlight-color:transparent}' +
                               '.spot::before{content:"";position:absolute;inset:-10px}' +
                               '.spot.shown{display:inline-flex}.spot.active{background:rgba(33,150,243,.85);border-color:#fff}' +
                               // The pulse is a halo drawn once; only its opacity animates, which the compositor does off the main thread.
@@ -604,6 +662,8 @@ class HouseCameraCard extends HTMLElement {
                               '.spot.glow{border-color:var(--pulse)}' +
                               '@keyframes spot-pulse{0%,100%{opacity:0}50%{opacity:.85}}' +
                               '@media (prefers-reduced-motion: reduce){.spot.active::after,.spot.glow::after{animation:none;opacity:.6}}' +
+                              // Behind an open pop-up (dark and blurred) nothing needs to move.
+                              ':host(.covered) .dash-run,:host(.covered) .spot::after{animation-play-state:paused}' +
                               '.spot.off{border-style:dashed}.spot.off ha-icon{opacity:.55}.spot ha-icon{--mdc-icon-size:16px;display:inline-flex}' +
                               '.spot .state{font-weight:500}.spot .state:not(:empty){margin-left:4px}.spot.info{pointer-events:none;cursor:default}' +
                               '.spot.lit{background:rgba(255,193,7,.92);border-color:#fff;color:#1b1b1b;text-shadow:none}' +
@@ -662,6 +722,7 @@ class HouseCameraCard extends HTMLElement {
     this.renderAlerts();
     this.ensureFrame();
     this.dashFit?.observe(this);
+    this.stepWeather();
     requestAnimationFrame(() => this.applyPin());
   }
 
@@ -675,12 +736,16 @@ class HouseCameraCard extends HTMLElement {
     window.removeEventListener('pointerup', this.onTap, {capture: true});
     clearTimeout(this.calmTimer);
     this.calmTimer = null;
+    clearInterval(this.weatherTimer);
+    this.weatherTimer = null;
     this.calmFlush();
     clearTimeout(this.idleTimer);
     clearInterval(this.warmTimer);
+    clearTimeout(this.timingFramesTimer);
     if (this.warming) this.endWarm();
     // A pop-up lives on the page body (above everything); it goes with the card.
     this.closePopup();
+    this.popupTestStop();
     this.dropPopupCards();
     this.popupHost?.remove();
     this.popupHost = null;
@@ -695,6 +760,10 @@ class HouseCameraCard extends HTMLElement {
     this.hass_ = hass;
     this.states = hass.states;
     if (this.timing && hass.states[this.entityFor()]?.state === this.timing.option) this.tmark('select-state');
+    if (this.layoutLog) {
+      const area = hass.states[this.entityFor()]?.state;
+      if (area !== this.layoutArea) { this.layoutArea = area; clearTimeout(this.layoutTimer); this.layoutTimer = setTimeout(() => this.layoutReport(area), 5000); }
+    }
     if (this.pauseHidden && !(Date.now() - (this.gateScan ?? 0) < 5000)) { this.gateScan = Date.now(); this.pauseHiddenSections(); }
     if (this.overlayCard) this.overlayCard.hass = hass;
     for (const card of this.popupCards ?? []) card.hass = hass;
@@ -761,7 +830,16 @@ class HouseCameraCard extends HTMLElement {
     setTimeout(() => this.markNav(), 5100 + late);
     const send = () => Promise.resolve(this.hass_.callService(domain, 'select_option', {entity_id: entity, option})).catch(() => {});
     const view = this.viewFor(option);
-    if (!view || view === this.desired().view || !this.started || !this.frame.contentWindow) return send();
+    // The camera has nothing to do when it already shows that view and was not sent elsewhere since: an area without a
+    // view of its own (Muziek, Verwarming) leaves it where it is. No move reports back then, so the page switches at once.
+    const there = view === this.shownView && (this.sentView ?? view) === view;
+    if (!view || there || view === this.desired().view || !this.started || !this.frame.contentWindow) {
+      // An earlier tap that still waits for its camera move must not switch the page after this one.
+      clearTimeout(this.pendingTimer);
+      this.pendingSend = null;
+      this.pendingAfterMove = null;
+      return send();
+    }
     const pending = {view, option, until: Date.now() + 5000 + late};
     this.pendingView = pending;
     this.pendingSend = send;
@@ -796,15 +874,7 @@ class HouseCameraCard extends HTMLElement {
   // with when each step happened on this device, in ms after the tap, and how long the main thread was blocked.
   timingStart(option) {
     if (!this.timingLog) return;
-    if (!this.longTasks) {
-      this.longTasks = [];
-      try {
-        new PerformanceObserver(list => {
-          for (const e of list.getEntries()) this.longTasks.push([e.startTime, e.duration]);
-          if (this.longTasks.length > 400) this.longTasks.splice(0, this.longTasks.length - 400);
-        }).observe({type: 'longtask'});
-      } catch { /* no long task timing in this browser */ }
-    }
+    this.watchLongTasks();
     this.installAttribution();
     clearTimeout(this.timing?.timer);
     // What happened since the previous switch: how long, the touches since, and when the idle count last started.
@@ -817,6 +887,73 @@ class HouseCameraCard extends HTMLElement {
     this.timingLast = now;
     const timing = this.timing = {t0: now, option: option + (this.idleReturning ? ' (idle return)' : ''), marks: [['tap', 0]], spent: {}, heap: this.heapMB(), before, updates: [...(this.calmCount ?? [0, 0])]};
     timing.timer = setTimeout(() => this.timingReport(timing), 15000);
+    clearTimeout(this.timingFramesTimer);
+    this.timingFramesTimer = setTimeout(() => this.timingFrames(timing), 7000);
+  }
+
+  // timing_log: 4 s of frames on the page as it stands then. A dot of 2 px moves on every frame, so the browser draws as
+  // often as this device can.
+  timingFrames(timing) {
+    if (this.timing !== timing || !this.isConnected || this.popupRun) return;
+    const dot = document.createElement('i');
+    dot.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;z-index:2000;background:#888;will-change:transform;pointer-events:none';
+    document.body.append(dot);
+    const frames = [];
+    let flip = false;
+    const end = performance.now() + 4000;
+    const frame = () => {
+      const now = performance.now();
+      frames.push(now);
+      if (now >= end || this.timing !== timing) {
+        dot.remove();
+        if (frames.length < 3) return;
+        const gaps = frames.slice(1).map((t, i) => t - frames[i]).sort((a, b) => a - b);
+        const at = q => Math.round(gaps[Math.min(gaps.length - 1, Math.floor(gaps.length * q))]);
+        timing.frames = ((frames.length - 1) / (frames[frames.length - 1] - frames[0]) * 1000).toFixed(1) + ' fps (gap ' + at(0.5) + '/' + at(0.95) + ' ms)';
+        return;
+      }
+      dot.style.transform = (flip = !flip) ? 'translateX(1px)' : 'none';
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+
+  // The main thread's long tasks (over 50 ms), for timing_log and popup_test.
+  watchLongTasks() {
+    if (this.longTasks) return;
+    this.longTasks = [];
+    try {
+      new PerformanceObserver(list => {
+        for (const e of list.getEntries()) this.longTasks.push([e.startTime, e.duration]);
+        if (this.longTasks.length > 400) this.longTasks.splice(0, this.longTasks.length - 400);
+      }).observe({type: 'longtask'});
+    } catch { /* no long task timing in this browser */ }
+  }
+
+  // layout_log (temporary diagnosis): 5 s after an area switch, one warning line in the HA log (logger
+  // huis_camera.timing) with the window size and where every shown section and its cards sit on this device (page px).
+  layoutReport(area) {
+    if (!this.isConnected || !this.hass_) return;
+    const sections = [];
+    const walk = root => {
+      for (const el of root.querySelectorAll('*')) {
+        if (el.localName === 'hui-section' && !el.hidden) sections.push(el);
+        else if (el.shadowRoot) walk(el.shadowRoot);
+      }
+    };
+    walk(document);
+    const y = r => Math.round(r.top + scrollY);
+    const cards = section => {
+      const out = [];
+      const find = root => { for (const el of root.querySelectorAll('*')) { if (el.localName === 'hui-card') out.push(el); else if (el.shadowRoot) find(el.shadowRoot); } };
+      find(section.shadowRoot ?? section);
+      if (!out.length) find(section);
+      return out.map(c => c.getBoundingClientRect()).filter(r => r.height).map(r => Math.round(r.left) + ',' + y(r) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
+    };
+    const message = 'huis-camera layout ' + area + ': window ' + innerWidth + 'x' + innerHeight + ', scroll ' + Math.round(scrollY) + ', page ' +
+      document.scrollingElement.scrollHeight + ' | ' + sections.map(s => { const r = s.getBoundingClientRect(); return 'section ' + Math.round(r.left) + ',' + y(r) + ' ' +
+      Math.round(r.width) + 'x' + Math.round(r.height) + ' [' + cards(s).join('; ') + ']'; }).join(' | ');
+    Promise.resolve(this.hass_.callService('system_log', 'write', {message: message.slice(0, 6000), level: 'warning', logger: 'huis_camera.timing'})).catch(() => {});
   }
 
   heapMB() {
@@ -883,6 +1020,7 @@ class HouseCameraCard extends HTMLElement {
       ' | blocked ' + blocked + ' ms in ' + tasks.length + ' long tasks: ' + tasks.map(([start, duration]) => Math.round(start - timing.t0) + '+' + Math.round(duration)).join(' ') +
       ' | timed ' + js + ' ms: ' + spent.filter(([, ms]) => ms >= 20).slice(0, 14).map(([name, ms]) => name + ' ' + Math.round(ms)).join(', ') +
       (this.calmUpdates ? ' | state updates: ' + ((this.calmCount?.[0] ?? 0) - timing.updates[0]) + ' passed, ' + ((this.calmCount?.[1] ?? 0) - timing.updates[1]) + ' held' : '') +
+      ' | frames 7-11 s after the tap: ' + (timing.frames ?? '?') +
       ' | heap MB used/total/limit ' + timing.heap + ' --> ' + this.heapMB() + ' | before: ' + timing.before;
     // Once per page load: what this browser is.
     if (!this.envLogged) {
@@ -1375,6 +1513,7 @@ class HouseCameraCard extends HTMLElement {
     button.classList.toggle('shown', Boolean(w && known && settled && this.shownView && onView));
     if (!w || !known) return;
     const night = this.states?.['sun.sun']?.state === 'below_horizon';
+    if (w.sun) this.renderSunTimes();
     const key = condition + '|' + night;
     if (key === this.weatherKey) return;
     this.weatherKey = key;
@@ -1384,17 +1523,80 @@ class HouseCameraCard extends HTMLElement {
       const img = document.createElement('img');
       img.alt = '';
       img.draggable = false;
-      const fallback = () => { if (img.parentNode === button) button.replaceChildren(weatherIcon(condition, night)); };
+      const fallback = () => { if (img.parentNode === button) button.replaceChildren(weatherIcon(condition, night), ...this.sunPart()); };
       img.addEventListener('error', fallback, {once: true});
       const url = w.icons.replace(/\/+$/, '') + '/' + file + '.svg?v=' + WEATHER_ICONS_VERSION;
-      if (w.animate) img.src = url;
-      else stillIcon(url).then(still => { if (this.weatherKey === key) img.src = still; }, fallback);
-      button.replaceChildren(img);
+      this.weatherSvg = null;
+      this.weatherMoving = null;
+      if (w.animate && w.fps) {
+        // The still picture shows until the moving one is in; if that fails, the still one stays.
+        stillIcon(url).then(still => { if (this.weatherKey === key && img.isConnected) img.src = still; }, fallback);
+        steppedIcon(url).then(svg => {
+          if (this.weatherKey !== key) return;
+          button.replaceChildren(svg, ...this.sunPart());
+          svg.pauseAnimations();
+          this.weatherSvg = svg;
+          this.stepWeather();
+        }).catch(() => {});
+      } else if (w.animate) {
+        this.weatherMoving = {img, url};
+        this.moveWeather();
+      } else stillIcon(url).then(still => { if (this.weatherKey === key) img.src = still; }, fallback);
+      button.replaceChildren(img, ...this.sunPart());
     } else {
-      button.replaceChildren(weatherIcon(condition, night));
+      this.weatherSvg = null;
+      this.weatherMoving = null;
+      button.replaceChildren(weatherIcon(condition, night), ...this.sunPart());
     }
     button.setAttribute('aria-label', 'Weer: ' + (WEATHER_NAMES[condition] ?? condition));
     button.title = WEATHER_NAMES[condition] ?? condition;
+  }
+
+  // weather.animate without fps: the moving file. Behind an open pop-up the still one takes its place, so the pop-up's
+  // own pictures get all the frames.
+  moveWeather() {
+    const moving = this.weatherMoving;
+    if (!moving) return;
+    const want = this.openName || this.testStill ? 'still' : 'moving';
+    if (moving.shows === want) return;
+    moving.shows = want;
+    if (want === 'moving') moving.img.src = moving.url;
+    else stillIcon(moving.url).then(still => { if (this.weatherMoving === moving && moving.shows === 'still') moving.img.src = still; }, () => {});
+  }
+
+  // An open pop-up covers the house: its dashes, pulses and weather picture wait until it closes.
+  coverHouse() {
+    this.classList.toggle('covered', Boolean(this.openName) || this.testCalm === true);
+    this.moveWeather();
+  }
+
+  // weather.fps: moves the icon's clock on, only while the icon is on screen.
+  stepWeather() {
+    clearInterval(this.weatherTimer);
+    this.weatherTimer = null;
+    const svg = this.weatherSvg, fps = this.weather?.fps;
+    if (!svg || !fps || !this.isConnected) return;
+    this.weatherTimer = setInterval(() => {
+      if (this.weatherSvg !== svg || !svg.isConnected) { this.stepWeather(); return; }
+      if (document.visibilityState === 'hidden' || this.openName || !this.weatherButton.classList.contains('shown')) return;
+      svg.setCurrentTime(svg.getCurrentTime() + 1 / fps);
+    }, 1000 / fps);
+  }
+
+  sunPart() { return this.weather?.sun ? [this.sunTimes] : []; }
+
+  // The next sunrise or sunset (whichever comes first) from sun.sun.
+  renderSunTimes() {
+    const next = sunEvents(this.states?.['sun.sun']?.attributes, this.hass_?.config?.time_zone)[0];
+    const key = next ? next.kind + next.text : '';
+    if (key === this.sunKey) return;
+    this.sunKey = key;
+    if (!next) { this.sunTimes.replaceChildren(); return; }
+    const icon = document.createElement('ha-icon'), text = document.createElement('span');
+    icon.setAttribute('icon', SUN_EVENTS[next.kind].icon);
+    text.textContent = next.text;
+    this.sunTimes.replaceChildren(icon, text);
+    this.sunTimes.title = SUN_EVENTS[next.kind].name + ' ' + next.text;
   }
 
   // Pop-ups sit on the page body, over the whole dashboard (and over the pinned house).
@@ -1407,11 +1609,13 @@ class HouseCameraCard extends HTMLElement {
     root.innerHTML = '<style>' + POPUP_CSS + '</style><div class="backdrop" hidden><div class="dialog" role="dialog" aria-modal="true"><ha-icon class="big-icon"></ha-icon>' +
       '<header><ha-icon class="head-icon"></ha-icon><span class="title"></span>' +
       '<button type="button" class="close" aria-label="Sluiten"><ha-icon icon="mdi:close"></ha-icon></button></header>' +
+      '<div class="sunline" hidden></div>' +
       '<div class="message"><div class="text"></div><div class="since"></div></div>' +
       '<div class="cards"></div><button type="button" class="dismiss"></button></div></div>';
     const $ = s => root.querySelector(s);
     this.popupEl = {backdrop: $('.backdrop'), dialog: $('.dialog'), headIcon: $('.head-icon'), title: $('.title'), close: $('.close'),
-                    message: $('.message'), bigIcon: $('.big-icon'), text: $('.text'), since: $('.since'), cards: $('.cards'), dismiss: $('.dismiss')};
+                    message: $('.message'), bigIcon: $('.big-icon'), text: $('.text'), since: $('.since'), cards: $('.cards'), dismiss: $('.dismiss'),
+                    sunline: $('.sunline')};
     const shut = () => this.dismissPopup();
     this.popupEl.close.addEventListener('click', shut);
     this.popupEl.dismiss.addEventListener('click', shut);
@@ -1454,16 +1658,22 @@ class HouseCameraCard extends HTMLElement {
       el.title.textContent = popup.title ?? '';
       el.close.hidden = popup.alert === true;
       el.message.hidden = popup.alert !== true && popup.text === undefined;
+      el.sunline.hidden = popup.sun !== true;
+      this.popupSunKey = undefined;
       el.bigIcon.setAttribute('icon', popup.icon ?? 'mdi:alert');
       el.dismiss.hidden = !popup.alert;
       el.dismiss.textContent = popup.close_text ?? 'Sluiten';
       el.dialog.setAttribute('aria-label', popup.title ?? name);
       el.dialog.style.width = popup.width && !popup.alert ? 'min(' + popup.width + 'px,100%)' : '';
+      el.backdrop.classList.toggle('top', popup.top === true);
       this.showPopupCards(name);
       this.renderPopupText();
+      this.coverHouse();
+      this.popupTestStart(name);
     }
     el.backdrop.hidden = false;
     this.armPopupClose();
+    for (const card of this.popupCards ?? []) { try { card.popupOpened?.(); } catch { /* a card's own problem */ } }
   }
 
   // A pop-up's cards are built once (when it first opens, or in the background with warm_hidden) and kept: opening it
@@ -1526,7 +1736,11 @@ class HouseCameraCard extends HTMLElement {
     box.hidden = this.openName !== name;
     (this.popupBoxes ?? (this.popupBoxes = new Map())).set(name, {box, cards});
     this.popupEl.cards.append(box);
-    if (this.openName === name) this.popupCards = cards;
+    if (this.openName === name) {
+      this.popupCards = cards;
+      // Built while open (the first time): tell them now.
+      requestAnimationFrame(() => { for (const card of cards) { try { if (this.openName === name) card.popupOpened?.(); } catch { /* ignore */ } } });
+    }
   }
 
   // The alarm's text, and since when the first condition holds.
@@ -1534,6 +1748,19 @@ class HouseCameraCard extends HTMLElement {
     const popup = this.popups?.[this.openName];
     if (!popup || !this.popupEl) return;
     this.popupEl.text.textContent = popup.text ?? '';
+    if (popup.sun === true) {
+      const events = sunEvents(this.states?.['sun.sun']?.attributes, this.hass_?.config?.time_zone);
+      const key = events.map(e => e.kind + e.text).join('|');
+      if (key !== this.popupSunKey) {
+        this.popupSunKey = key;
+        this.popupEl.sunline.replaceChildren(...events.map(e => {
+          const span = document.createElement('span'), icon = document.createElement('ha-icon');
+          icon.setAttribute('icon', SUN_EVENTS[e.kind].icon);
+          span.append(icon, SUN_EVENTS[e.kind].name + ' ' + e.text);
+          return span;
+        }));
+      }
+    }
     let since = '';
     if (popup.alert) {
       const when = [].concat(popup.open_when ?? []).find(w => this.matches(w));
@@ -1565,6 +1792,135 @@ class HouseCameraCard extends HTMLElement {
     this.openName = null;
     this.popupCards = [];
     if (this.popupEl) this.popupEl.backdrop.hidden = true;
+    this.coverHouse();
+    this.popupTestClosed();
+  }
+
+  // popup_test (temporary diagnosis): what a frame costs on this device. Opening a pop-up starts a run of short steps:
+  // the pop-up as it is and with one thing left out at a time (see POPUP_TEST), then the run closes the pop-up and does
+  // the same for the page. (11 Dec 2026 on the wall panel: shadows on moving pictures and blurs behind bubbles and
+  // behind the pop-up took 85% of every frame; those are gone now.) In every step a dot of 2 px moves on each frame, so the browser draws as often as it can: the
+  // count is the frame rate this device reaches. A timer that should fire every 50 ms shows how long a tap would wait.
+  // At the end one warning line in the HA log (logger huis_camera.timing). The screen changes while it runs.
+  popupTestStart(name) {
+    const test = this.popupTest;
+    this.popupTestStop();
+    if (!test || this.popups?.[name]?.alert || (test.users && !test.users.includes(this.hass_?.user?.name))) return;
+    this.watchLongTasks();
+    const run = this.popupRun = {name, t0: performance.now(), steps: [], step: null, first: null, seen: 0, due: 0};
+    run.dot = document.createElement('i');
+    run.dot.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;z-index:2000;background:#888;will-change:transform;pointer-events:none';
+    this.popupHost?.shadowRoot?.append(run.dot);
+    const frame = () => {
+      if (this.popupRun !== run) return;
+      const now = performance.now();
+      if (run.first === null && ++run.seen === 2) run.first = Math.round(now - run.t0);
+      if (run.step && now >= run.step.from) run.step.frames.push(now);
+      run.dot.style.transform = (run.flip = !run.flip) ? 'translateX(1px)' : 'none';
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+    run.tick = setInterval(() => {
+      const now = performance.now();
+      if (run.step && run.due && now >= run.step.from + 50) run.step.late.push(Math.max(0, now - run.due));
+      run.due = now + 50;
+    }, 50);
+    this.popupTestRun(run).catch(() => {});
+  }
+
+  async popupTestRun(run) {
+    const wait = ms => new Promise(resolve => { run.timer = setTimeout(resolve, ms); });
+    const step = async (label, off) => {
+      this.popupTestLook(run, off);
+      const now = performance.now();
+      const entry = run.step = {label, from: now + 1000, frames: [], late: []};
+      run.steps.push(entry);
+      await wait(4500);
+      entry.to = performance.now();
+      if (run.step === entry) run.step = null;
+    };
+    try {
+      for (const [label, off] of POPUP_TEST.popup) {
+        if (this.popupRun !== run || this.openName !== run.name) break;
+        await step('pop-up, ' + label, off);
+      }
+      if (this.popupRun !== run) return;
+      this.popupTestLook(run);
+      if (this.openName === run.name) this.closePopup();
+      await wait(1000);
+      for (const [label, off] of POPUP_TEST.page) {
+        if (this.popupRun !== run || this.openName) break;
+        await step('page, ' + label, off);
+      }
+    } finally {
+      if (this.popupRun === run) this.popupTestStop();
+    }
+  }
+
+  // Sets every switch of the test: `off` names what is left out, everything else is as normal.
+  popupTestLook(run, off = {}) {
+    const cards = this.popupBoxes?.get(run.name)?.cards ?? [];
+    for (const card of cards) {
+      if (card.localName === 'house-radar-card') card.style.display = off.radar ? 'none' : '';
+      if (card.localName !== 'house-weather-card') continue;
+      for (const img of card.shadowRoot?.querySelectorAll('img') ?? []) {
+        const moving = img.dataset.moving;
+        if (off.motion && !moving) {
+          img.dataset.moving = img.src;
+          stillIcon(img.src).then(still => { if (img.dataset.moving) img.src = still; }, () => {});
+        } else if (!off.motion && moving) {
+          delete img.dataset.moving;
+          img.src = moving;
+        }
+      }
+    }
+    const main = document.querySelector('home-assistant')?.shadowRoot?.querySelector('home-assistant-main');
+    if (main) main.style.visibility = off.page ? 'hidden' : '';
+    this.frame.style.visibility = off.camera ? 'hidden' : '';
+    this.testStill = off.iconMotion === true;
+    this.testCalm = off.pulse === true;
+    this.coverHouse();
+  }
+
+  // The pop-up was closed by hand during its steps: the step it was in does not count.
+  popupTestClosed() {
+    const step = this.popupRun?.step;
+    if (step && step.label.startsWith('pop-up')) step.cut = true;
+  }
+
+  // Ends a run where it is: everything back to normal, and the report of the steps that were measured.
+  popupTestStop() {
+    const run = this.popupRun;
+    if (!run) return;
+    this.popupRun = null;
+    clearTimeout(run.timer);
+    clearInterval(run.tick);
+    run.dot.remove();
+    try { this.popupTestLook(run); } catch { /* the page went away */ }
+    const now = performance.now();
+    const tasks = this.longTasks ?? [];
+    const steps = run.steps.filter(step => !step.cut && step.frames.length > 2 && (step.to ?? now) - step.from > 1500).map(step => {
+      const to = step.to ?? now;
+      const sorted = list => [...list].sort((a, b) => a - b);
+      const at = (list, q) => (list.length ? Math.round(list[Math.min(list.length - 1, Math.floor(list.length * q))]) : '?');
+      const gaps = sorted(step.frames.slice(1).map((t, i) => t - step.frames[i])), late = sorted(step.late);
+      const blocked = tasks.filter(([start]) => start >= step.from && start < to).reduce((sum, [, ms]) => sum + ms, 0);
+      return step.label + ': ' + (step.frames.length / (to - step.from) * 1000).toFixed(1) + ' fps (gap ' + at(gaps, 0.5) + '/' + at(gaps, 0.95) +
+        ', late ' + at(late, 0.5) + '/' + at(late, 0.95) + ' ms, blocked ' + Math.round(blocked / (to - step.from) * 100) + '%)';
+    });
+    if (!steps.length || !this.isConnected) return;
+    let gl = '?';
+    try {
+      const context = document.createElement('canvas').getContext('webgl');
+      const info = context?.getExtension('WEBGL_debug_renderer_info');
+      gl = context ? String(context.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : context.RENDERER)) : 'none';
+      context?.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch { /* no WebGL */ }
+    const message = 'huis-camera popup test ' + run.name + ' (fps; gap and late: median/p95): first frame ' + run.first + ' ms | ' + steps.join(' | ') +
+      ' | weather picture on the house: ' + (this.weatherSvg ? 'stepped' : this.weatherMoving ? 'moving' : 'still') + ' | gl: ' + gl +
+      ' | ' + (this.hass_?.user?.name ?? '?') + '; screen ' + screen.width + 'x' + screen.height + '; dpr ' + devicePixelRatio + '; cores ' + navigator.hardwareConcurrency +
+      (/\bwv\b/.test(navigator.userAgent) ? '; WebView' : '');
+    Promise.resolve(this.hass_?.callService('system_log', 'write', {message: message.slice(0, 4000), level: 'warning', logger: 'huis_camera.timing'})).catch(() => {});
   }
 
   // A pop-up that is not an alarm closes by itself after close_after seconds without a touch.
@@ -1939,6 +2295,7 @@ class HouseCameraCard extends HTMLElement {
     url.searchParams.set('v', PLAYER_VERSION);
     this.started = true;
     this.lastSelection = undefined;
+    this.sentView = view ?? this.startView;
     this.frame.src = url.href;
   }
 
@@ -1946,7 +2303,7 @@ class HouseCameraCard extends HTMLElement {
     if (!this.started || !this.follows() || !this.frame.contentWindow) return;
     const {view, lighting, ...states} = this.desired();
     const message = {type: 'house-camera-select'};
-    if (view) message.view = view;
+    if (view) message.view = this.sentView = view;
     if (lighting) message.lighting = lighting;
     Object.assign(message,states);
     const serialized = JSON.stringify(message);
@@ -2582,8 +2939,9 @@ class HouseWeatherCard extends HTMLElement {
       '.t{font-size:17px;font-weight:500}.low{font-size:15px;color:var(--secondary-text-color)}' +
       '.rain{font-size:13px;color:#64b5f6;min-height:17px;white-space:nowrap}' +
       'ha-icon.mdi{display:flex;--mdc-icon-size:100%}img{display:block}' +
-      // The line icons are nearly white: a thin dark edge keeps them visible on a light theme too.
-      'img.big,img.small{filter:drop-shadow(0 0 .7px rgba(0,0,0,.75)) drop-shadow(0 1px 1.5px rgba(0,0,0,.3))}' +
+      // The line icons are nearly white: on a light theme a thin dark edge keeps them visible. Not on a dark theme:
+      // a shadow on a moving picture is drawn again for every frame (14 of them took 120 ms per frame on the wall panel).
+      ':host(.light) img.big,:host(.light) img.small{filter:drop-shadow(0 0 .7px rgba(0,0,0,.75)) drop-shadow(0 1px 1.5px rgba(0,0,0,.3))}' +
       '.empty{padding:12px 0;text-align:center;color:var(--secondary-text-color)}' +
       '</style><ha-card></ha-card>';
     this.card = this.shadowRoot.querySelector('ha-card');
@@ -2613,6 +2971,7 @@ class HouseWeatherCard extends HTMLElement {
 
   set hass(hass) {
     this.hass_ = hass;
+    this.classList.toggle('light', hass?.themes?.darkMode === false);
     this.subscribe();
     this.render();
   }
@@ -2750,6 +3109,9 @@ class HouseWeatherCard extends HTMLElement {
       }
       html += '</div>';
     }
+    // Nothing new to show: the pictures stay as they are (new ones would start their movement again).
+    if (html === this.html) return;
+    this.html = html;
     this.card.innerHTML = html;
     // An icon that can't be loaded becomes HA's own one.
     for (const img of this.card.querySelectorAll('img[data-c]')) {
@@ -2851,3 +3213,375 @@ class HouseDaylightCard extends HTMLElement {
 }
 
 if (!customElements.get('house-daylight-card')) customElements.define('house-daylight-card', HouseDaylightCard);
+
+// One room on the heating page: its climate devices side by side, each with an icon, a name, the state and big
+// - and + buttons for the target (the wall panel is a touch screen). A tap on the name opens HA's own dialog.
+// A device with `on_mode` (an air conditioner, an infrared panel) is switched with its icon: off, or on in that mode.
+// Changing its target while it is off switches it on in that mode too. The target is sent 1 s after the last tap.
+// devices: [{entity: climate.x, name, icon, on_mode}]
+// corner: a round button at the top right for one more sensor in the room, e.g. air quality:
+//   {entity, icon, popup (a pop-up of the house camera card, else HA's dialog), levels: [{upto, rgb, badge}, ..., {rgb}],
+//    alert: {entity, state (default 'on'), icon, rgb}}. The first level whose upto is above the value gives the colour
+//    (and a small badge icon); while the alert entity has its state, its icon and colour take over.
+const CLIMATE_LOOK = {
+  heat: {label: 'Verwarmen', rgb: '255,152,0'}, cool: {label: 'Koelen', rgb: '33,150,243'},
+  heat_cool: {label: 'Auto', rgb: '76,175,80'}, auto: {label: 'Auto', rgb: '76,175,80'},
+  dry: {label: 'Drogen', rgb: '255,193,7'}, fan_only: {label: 'Ventileren', rgb: '0,188,212'},
+  off: {label: 'Uit', rgb: '158,158,158'},
+};
+
+class HouseClimateCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({mode: 'open'});
+    this.shadowRoot.innerHTML = '<style>' +
+      ':host{display:block;height:100%}' +
+      'ha-card{height:100%;box-sizing:border-box;padding:8px;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}' +
+      '.dev{display:flex;flex-direction:column;gap:8px;min-width:0}' +
+      'ha-card{position:relative}.corner{position:absolute;top:8px;right:8px;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;' +
+      'background:rgba(var(--rgb),.2);color:rgb(var(--rgb))}.corner ha-icon{--mdc-icon-size:24px;display:flex}' +
+      '.corner .badge{position:absolute;top:-4px;right:-4px;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;' +
+      'background:rgb(var(--rgb));color:#fff}.corner .badge ha-icon{--mdc-icon-size:12px}' +
+      '.corner.alert{animation:busy 1s ease-in-out infinite}.has-corner .dev:last-of-type .top{padding-right:48px}' +
+      '.dev+.dev{padding-left:8px;border-left:1px solid rgba(127,127,127,.22)}' +
+      'button{font:inherit;color:inherit;border:0;margin:0;padding:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}' +
+      'button:disabled{cursor:default;opacity:.4}' +
+      '.top{display:flex;align-items:center;gap:8px;min-width:0;height:40px}' +
+      '.icon{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;' +
+      'background:rgba(var(--rgb),.2);color:rgb(var(--rgb));transition:background .2s,color .2s}' +
+      '.off .icon{background:rgba(127,127,127,.2);color:var(--secondary-text-color)}' +
+      '.icon ha-icon{--mdc-icon-size:24px;display:flex}' +
+      '.power .icon{box-shadow:inset 0 0 0 1.5px rgba(var(--rgb),.55)}.power.off .icon{box-shadow:inset 0 0 0 1.5px rgba(127,127,127,.45)}' +
+      '.busy .icon{animation:busy 1s ease-in-out infinite}@keyframes busy{50%{opacity:.45}}' +
+      '.info{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;text-align:left}' +
+      '.name,.state{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.name{font-size:15px;font-weight:600;line-height:20px}.state{font-size:12px;line-height:16px;color:var(--secondary-text-color)}' +
+      '.ctl{display:flex;align-items:center;gap:6px;height:48px}' +
+      '.step{flex:none;width:48px;height:48px;border-radius:12px;background:rgba(127,127,127,.16);display:grid;place-items:center}' +
+      '.step:active:not(:disabled){background:rgba(var(--rgb),.35)}' +
+      '.step ha-icon{--mdc-icon-size:26px;display:flex}' +
+      '.wide .step{width:72px}.dev:not(.wide) .ctl{gap:4px}.dev:not(.wide) .step{width:44px}' +
+      '.target{flex:1;min-width:0;text-align:center;font-size:21px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}' +
+      '.dev:not(.wide) .target{font-size:19px}' +
+      '.off .target{color:var(--secondary-text-color)}.pending .target{color:rgb(var(--rgb))}.off.pending .target{color:var(--primary-text-color)}' +
+      '</style><ha-card></ha-card>';
+    this.card = this.shadowRoot.querySelector('ha-card');
+    this.devices = [];
+  }
+
+  setConfig(config) {
+    const list = config?.devices;
+    if (!Array.isArray(list) || !list.length || list.length > 3) throw new Error('devices must be a list of 1 to 3 climate entities.');
+    for (const d of list) {
+      if (!/^climate\.[a-z0-9_]+$/.test(d?.entity ?? '')) throw new Error('Every device needs a climate entity, e.g. climate.woonkamer.');
+      if (d.on_mode !== undefined && !CLIMATE_LOOK[d.on_mode]) throw new Error('on_mode must be one of ' + Object.keys(CLIMATE_LOOK).join(', ') + '.');
+      for (const key of ['name', 'icon']) if (d[key] !== undefined && typeof d[key] !== 'string') throw new Error(key + ' must be text.');
+    }
+    const corner = config.corner;
+    if (corner !== undefined) {
+      if (!/^[a-z_]+\.[a-z0-9_]+$/.test(corner?.entity ?? '')) throw new Error('corner needs an entity.');
+      if (corner.levels !== undefined && !(Array.isArray(corner.levels) && corner.levels.every(l => typeof l?.rgb === 'string'))) {
+        throw new Error('corner.levels must be a list of {upto, rgb, badge}.');
+      }
+      if (corner.alert !== undefined && !/^[a-z_]+\.[a-z0-9_]+$/.test(corner.alert?.entity ?? '')) throw new Error('corner.alert needs an entity.');
+    }
+    for (const d of this.devices) clearTimeout(d.timer);
+    this.config = config;
+    this.card.replaceChildren();
+    this.devices = list.map(conf => this.build(conf, list.length === 1));
+    this.corner = corner ? this.buildCorner(corner) : null;
+    this.card.classList.toggle('has-corner', Boolean(corner));
+    if (this.hass_) this.render();
+  }
+
+  build(conf, wide) {
+    const el = document.createElement('div');
+    el.className = 'dev' + (wide ? ' wide' : '') + (conf.on_mode ? ' power' : '');
+    el.innerHTML = '<div class="top"><button type="button" class="icon"><ha-icon></ha-icon></button>' +
+      '<button type="button" class="info"><span class="name"></span><span class="state"></span></button></div>' +
+      '<div class="ctl"><button type="button" class="step" aria-label="Lager"><ha-icon icon="mdi:minus"></ha-icon></button>' +
+      '<span class="target"></span><button type="button" class="step" aria-label="Hoger"><ha-icon icon="mdi:plus"></ha-icon></button></div>';
+    const $ = s => el.querySelector(s);
+    const [minus, plus] = el.querySelectorAll('.step');
+    const d = {conf, el, icon: $('.icon'), iconEl: $('.icon ha-icon'), info: $('.info'), name: $('.name'), state: $('.state'), target: $('.target'), minus, plus, key: undefined};
+    d.iconEl.setAttribute('icon', conf.icon ?? 'mdi:thermostat');
+    d.icon.setAttribute('aria-label', conf.on_mode ? 'Aan of uit' : 'Details');
+    d.icon.addEventListener('click', () => (conf.on_mode ? this.toggle(d) : this.moreInfo(d)));
+    d.info.addEventListener('click', () => this.moreInfo(d));
+    minus.addEventListener('click', () => this.step(d, -1));
+    plus.addEventListener('click', () => this.step(d, 1));
+    this.card.append(el);
+    return d;
+  }
+
+  set hass(hass) {
+    this.hass_ = hass;
+    this.render();
+  }
+
+  render() {
+    if (!this.hass_) return;
+    for (const d of this.devices) this.renderDevice(d);
+    if (this.corner) this.renderCorner();
+  }
+
+  buildCorner(conf) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'corner';
+    button.innerHTML = '<ha-icon></ha-icon><span class="badge" hidden><ha-icon></ha-icon></span>';
+    button.addEventListener('click', () => {
+      // A pop-up of the house camera card opens through its fire-dom-event listener.
+      if (conf.popup) this.dispatchEvent(new CustomEvent('ll-custom', {detail: {huis_popup: conf.popup}, bubbles: true, composed: true}));
+      else this.dispatchEvent(new CustomEvent('hass-more-info', {detail: {entityId: conf.entity}, bubbles: true, composed: true}));
+    });
+    this.card.append(button);
+    const [icon, badgeIcon] = button.querySelectorAll('ha-icon');
+    return {conf, button, icon, badge: button.querySelector('.badge'), badgeIcon, key: undefined};
+  }
+
+  renderCorner() {
+    const c = this.corner, conf = c.conf, states = this.hass_.states;
+    const value = Number(states[conf.entity]?.state);
+    const alertOn = conf.alert && states[conf.alert.entity]?.state === (conf.alert.state ?? 'on');
+    const key = [value, alertOn].join('|');
+    if (key === c.key) return;
+    c.key = key;
+    const levels = conf.levels ?? [];
+    const level = Number.isFinite(value) ? levels.find(l => !Number.isFinite(l.upto) || value <= l.upto) : undefined;
+    const rgb = alertOn ? conf.alert.rgb ?? '244,67,54' : level?.rgb ?? '158,158,158';
+    c.button.style.setProperty('--rgb', rgb);
+    c.button.classList.toggle('alert', Boolean(alertOn));
+    c.icon.setAttribute('icon', alertOn ? conf.alert.icon ?? 'mdi:alert' : conf.icon ?? 'mdi:information-outline');
+    const badge = alertOn ? undefined : level?.badge;
+    c.badge.hidden = !badge;
+    if (badge) c.badgeIcon.setAttribute('icon', badge);
+    c.button.setAttribute('aria-label', (alertOn ? 'Alarm' : 'Details') + (Number.isFinite(value) ? ' (' + value + ')' : ''));
+  }
+
+  renderDevice(d) {
+    const s = this.hass_.states[d.conf.entity];
+    const a = s?.attributes ?? {};
+    // A sent target counts as done once the entity shows it (or after 8 s).
+    if (d.pending !== undefined && !d.timer && (a.temperature === d.pending || Date.now() - d.sentAt > 8000)) d.pending = undefined;
+    if (d.busy && (s?.state !== d.busy.from || Date.now() - d.busy.at > 8000)) d.busy = undefined;
+    const key = [s?.state, a.temperature, a.current_temperature, a.hvac_action, d.pending, Boolean(d.busy), a.friendly_name].join('|');
+    if (key === d.key) return;
+    d.key = key;
+    const unavailable = !s || s.state === 'unavailable' || s.state === 'unknown';
+    const look = CLIMATE_LOOK[s?.state] ?? CLIMATE_LOOK.heat;
+    d.el.classList.toggle('off', unavailable || s.state === 'off');
+    d.el.classList.toggle('pending', d.pending !== undefined);
+    d.el.classList.toggle('busy', Boolean(d.busy));
+    d.el.style.setProperty('--rgb', look.rgb);
+    d.name.textContent = d.conf.name ?? a.friendly_name ?? d.conf.entity;
+    const current = Number.isFinite(a.current_temperature) ? ' · ' + this.format(a.current_temperature, 1) + '°' : '';
+    d.state.textContent = unavailable ? 'Niet beschikbaar' : look.label + current;
+    const target = d.pending ?? a.temperature;
+    d.target.textContent = Number.isFinite(target) ? this.format(target, this.digits(a)) + '°' : '-';
+    for (const button of [d.minus, d.plus]) button.disabled = unavailable || !Number.isFinite(target);
+    d.icon.disabled = unavailable && Boolean(d.conf.on_mode);
+  }
+
+  digits(a) { return (a.target_temp_step ?? 0.5) < 1 ? 1 : 0; }
+  format(n, digits) { return new Intl.NumberFormat('nl-NL', {minimumFractionDigits: digits, maximumFractionDigits: digits}).format(n); }
+
+  step(d, direction) {
+    const s = this.hass_?.states[d.conf.entity];
+    const a = s?.attributes ?? {};
+    const base = d.pending ?? a.temperature;
+    if (!Number.isFinite(base)) return;
+    const step = a.target_temp_step ?? 0.5;
+    const min = a.min_temp ?? 5, max = a.max_temp ?? 35;
+    const next = Math.min(max, Math.max(min, Math.round((base + direction * step) / step) * step));
+    d.pending = Math.round(next * 10) / 10;
+    clearTimeout(d.timer);
+    d.timer = setTimeout(() => this.send(d), 1000);
+    d.key = undefined;
+    this.renderDevice(d);
+  }
+
+  send(d) {
+    d.timer = undefined;
+    const s = this.hass_?.states[d.conf.entity];
+    if (d.pending === undefined || !s) return;
+    const entity_id = d.conf.entity, temperature = d.pending;
+    d.sentAt = Date.now();
+    // Off with an on_mode: the new target switches it on in that mode. That goes as its own call first: hvac_mode
+    // inside set_temperature is left to the integration, and some ignore it (the infrared panel does).
+    const on = s.state === 'off' && d.conf.on_mode
+      ? Promise.resolve(this.hass_.callService('climate', 'set_hvac_mode', {entity_id, hvac_mode: d.conf.on_mode})) : Promise.resolve();
+    on.then(() => this.hass_.callService('climate', 'set_temperature', {entity_id, temperature}))
+      .catch(() => { d.pending = undefined; d.key = undefined; this.render(); });
+    d.key = undefined;
+    this.renderDevice(d);
+  }
+
+  toggle(d) {
+    const s = this.hass_?.states[d.conf.entity];
+    if (!s || s.state === 'unavailable' || s.state === 'unknown') return;
+    const mode = s.state === 'off' ? d.conf.on_mode : 'off';
+    d.busy = {from: s.state, at: Date.now()};
+    d.key = undefined;
+    this.renderDevice(d);
+    setTimeout(() => { d.key = undefined; this.render(); }, 8100);
+    Promise.resolve(this.hass_.callService('climate', 'set_hvac_mode', {entity_id: d.conf.entity, hvac_mode: mode}))
+      .catch(() => { d.busy = undefined; d.key = undefined; this.render(); });
+  }
+
+  moreInfo(d) {
+    this.dispatchEvent(new CustomEvent('hass-more-info', {detail: {entityId: d.conf.entity}, bubbles: true, composed: true}));
+  }
+
+  disconnectedCallback() {
+    // A target still waiting goes out now, not lost.
+    for (const d of this.devices) if (d.timer) { clearTimeout(d.timer); this.send(d); }
+  }
+
+  getCardSize() { return 2; }
+  getGridOptions() { return {columns: 12, rows: 'auto', min_columns: 6}; }
+}
+
+if (!customElements.get('house-climate-card')) customElements.define('house-climate-card', HouseClimateCard);
+
+
+// Search Spotify for songs, artists and albums (through the Huis Spotify integration, websocket huis_spotify/search) and
+// play a result in the living room (script.muziek_woonkamer: artists shuffled, songs and albums in order; a song plays
+// its album from that song on). Meant for a pop-up of the house camera card: after a tap it closes that pop-up.
+// Options: script (default script.muziek_woonkamer), limit (per kind, 1-10, default 6), placeholder.
+class HouseSpotifySearchCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({mode: 'open'});
+    this.shadowRoot.innerHTML = '<style>' +
+      ':host{display:block}ha-card{padding:12px;box-sizing:border-box}' +
+      '.field{display:flex;align-items:center;gap:8px;height:52px;padding:0 6px 0 14px;border-radius:26px;background:rgba(127,127,127,.16)}' +
+      '.field ha-icon{--mdc-icon-size:24px;color:var(--secondary-text-color);display:flex}' +
+      'input{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;color:var(--primary-text-color);font:400 18px/1 var(--ha-font-family-body,Roboto,sans-serif)}' +
+      'input::placeholder{color:var(--secondary-text-color)}' +
+      'input::-webkit-search-cancel-button,input::-webkit-search-decoration{-webkit-appearance:none;appearance:none;display:none}' +
+      'button{font:inherit;color:inherit;border:0;margin:0;padding:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}' +
+      '.clear{width:40px;height:40px;border-radius:50%;display:grid;place-items:center}.clear[hidden]{display:none}' +
+      '.status{padding:14px 4px 2px;color:var(--secondary-text-color);font-size:14px}.status:empty{display:none}' +
+      '.kind{margin-top:14px}.kind[hidden]{display:none}.label{font-size:14px;font-weight:500;color:var(--secondary-text-color);margin:0 2px 6px}' +
+      '.row{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}' +
+      '.item{display:flex;flex-direction:column;gap:4px;text-align:left;min-width:0}' +
+      '.pic{position:relative;width:100%;aspect-ratio:1;border-radius:8px;overflow:hidden;background:rgba(127,127,127,.2);display:grid;place-items:center}' +
+      '.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.pic ha-icon{--mdc-icon-size:36px;color:var(--secondary-text-color)}' +
+      '.artist .pic{border-radius:50%}' +
+      '.item.playing .pic::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.55) url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath fill=%27%231db954%27 d=%27M8 5.14v14l11-7z%27/%3E%3C/svg%3E") center/44% no-repeat}' +
+      '.name{font-size:13px;font-weight:500;line-height:16px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}' +
+      '.detail{font-size:12px;line-height:15px;color:var(--secondary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '</style><ha-card><div class="field"><ha-icon icon="mdi:magnify"></ha-icon>' +
+      '<input type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false">' +
+      '<button type="button" class="clear" aria-label="Wissen" hidden><ha-icon icon="mdi:close"></ha-icon></button></div>' +
+      '<div class="status"></div><div class="kinds"></div></ha-card>';
+    const $ = s => this.shadowRoot.querySelector(s);
+    this.input = $('input');
+    this.clear = $('.clear');
+    this.status = $('.status');
+    this.kinds = $('.kinds');
+    this.input.addEventListener('input', () => this.typed());
+    this.input.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); this.search(true); this.input.blur(); } });
+    this.clear.addEventListener('click', () => { this.input.value = ''; this.typed(); this.input.focus(); });
+    this.sections = {};
+    for (const [key, label] of [['tracks', 'Nummers'], ['artists', 'Artiesten'], ['albums', 'Albums']]) {
+      const box = document.createElement('div');
+      box.className = 'kind';
+      box.hidden = true;
+      box.innerHTML = '<div class="label"></div><div class="row"></div>';
+      box.querySelector('.label').textContent = label;
+      this.kinds.append(box);
+      this.sections[key] = {box, row: box.querySelector('.row')};
+    }
+  }
+
+  setConfig(config) {
+    const limit = config?.limit ?? 6;
+    if (!(Number.isInteger(limit) && limit >= 1 && limit <= 10)) throw new Error('limit must be a whole number from 1 to 10.');
+    if (config.script !== undefined && !/^script\.[a-z0-9_]+$/.test(config.script)) throw new Error('script must be a script entity.');
+    this.config = {...config, limit};
+    this.input.placeholder = config.placeholder ?? 'Nummer, artiest of album';
+  }
+
+  set hass(hass) { this.hass_ = hass; }
+
+  // The house camera card opened the pop-up: the cursor goes into the field, the old text selected (typing replaces it).
+  popupOpened() {
+    this.input.focus({preventScroll: true});
+    this.input.select();
+  }
+
+  typed() {
+    this.clear.hidden = !this.input.value;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.search(false), 600);
+  }
+
+  async search(now) {
+    clearTimeout(this.timer);
+    const query = this.input.value.trim();
+    if (query === this.shown && !now) return;
+    this.shown = query;
+    const ticket = (this.ticket = (this.ticket ?? 0) + 1);
+    if (query.length < 2) { this.render(null, ''); return; }
+    this.status.textContent = 'Zoeken...';
+    try {
+      const result = await this.hass_.callWS({type: 'huis_spotify/search', query, limit: this.config.limit});
+      if (ticket !== this.ticket) return;
+      const count = result.tracks.length + result.artists.length + result.albums.length;
+      this.render(result, count ? '' : 'Niets gevonden voor "' + query + '"');
+    } catch (error) {
+      if (ticket !== this.ticket) return;
+      this.render(null, 'Zoeken lukt nu niet' + (error?.message ? ': ' + error.message : ''));
+    }
+  }
+
+  render(result, status) {
+    this.status.textContent = status;
+    for (const [key, section] of Object.entries(this.sections)) {
+      const items = result?.[key] ?? [];
+      section.box.hidden = !items.length;
+      section.row.replaceChildren(...items.map(item => this.tile(item)));
+    }
+  }
+
+  tile(item) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'item ' + item.type;
+    button.innerHTML = '<span class="pic"></span><span class="name"></span><span class="detail"></span>';
+    const pic = button.querySelector('.pic');
+    if (item.image) {
+      const img = document.createElement('img');
+      img.alt = '';
+      img.loading = 'lazy';
+      img.src = item.image;
+      pic.append(img);
+    } else {
+      const icon = document.createElement('ha-icon');
+      icon.setAttribute('icon', item.type === 'artist' ? 'mdi:account-music' : item.type === 'album' ? 'mdi:album' : 'mdi:music-note');
+      pic.append(icon);
+    }
+    button.querySelector('.name').textContent = item.name;
+    button.querySelector('.detail').textContent = item.detail ?? '';
+    button.addEventListener('click', () => this.play(item, button));
+    return button;
+  }
+
+  play(item, button) {
+    for (const other of this.kinds.querySelectorAll('.playing')) other.classList.remove('playing');
+    button.classList.add('playing');
+    const [domain, service] = (this.config.script ?? 'script.muziek_woonkamer').split('.');
+    // The script runs until the music plays (up to half a minute): no waiting here.
+    Promise.resolve(this.hass_.callService(domain, service, {playlist: item.uri, shuffle: item.type === 'artist', random: false})).catch(() => {});
+    setTimeout(() => {
+      button.classList.remove('playing');
+      this.dispatchEvent(new CustomEvent('ll-custom', {detail: {huis_popup_close: true}, bubbles: true, composed: true}));
+    }, 900);
+  }
+
+  getCardSize() { return 6; }
+}
+
+if (!customElements.get('house-spotify-search-card')) customElements.define('house-spotify-search-card', HouseSpotifySearchCard);
