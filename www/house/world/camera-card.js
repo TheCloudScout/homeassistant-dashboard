@@ -3867,10 +3867,10 @@ class HouseArmButtonCard extends HTMLElement {
     this.attachShadow({mode: 'open'});
     this.shadowRoot.innerHTML = '<style>' +
       ':host{display:block;height:100%}' +
-      'ha-card{height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;' +
+      'ha-card{position:relative;height:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;' +
       'cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;transition:background-color .15s}' +
       'ha-icon{--mdc-icon-size:24px;color:rgb(var(--rgb));display:flex}' +
-      '.text{font-size:12px;font-weight:600;line-height:14px;color:#fff;display:none}' +
+      '.text{position:absolute;left:0;right:0;top:calc(50% + 13px);text-align:center;font-size:11px;font-weight:600;line-height:13px;color:#fff;display:none}' +
       'ha-card.armed{background:rgb(var(--rgb))}ha-card.armed ha-icon{color:#fff}ha-card.armed .text{display:block}' +
       'ha-card.busy{opacity:.5}' +
       '</style><ha-card><ha-icon></ha-icon><span class="text"></span></ha-card>';
