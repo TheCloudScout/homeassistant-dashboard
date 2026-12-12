@@ -1020,19 +1020,10 @@ views:
         - buffering
       grid_options:
         columns: 17
-    - type: custom:mushroom-template-card
+    - type: custom:house-arm-button-card
       icon: mdi:power
-      color: red
-      vertical: true
-      tap_action:
-        action: perform-action
-        perform_action: script.muziek_uit
-        confirmation:
-          text: Muziek uit?
-      hold_action:
-        action: none
-      grid_options:
-        columns: 3
+      action: script.muziek_uit
+      armed_text: Uit?
       visibility:
       - condition: state
         entity: sensor.onkyo_bron
@@ -1043,6 +1034,8 @@ views:
         - playing
         - paused
         - buffering
+      grid_options:
+        columns: 3
     - type: custom:mushroom-media-player-card
       entity: media_player.onkyo
       icon_type: none
@@ -4610,19 +4603,10 @@ views:
         - buffering
       grid_options:
         columns: 17
-    - type: custom:mushroom-template-card
+    - type: custom:house-arm-button-card
       icon: mdi:power
-      color: red
-      vertical: true
-      tap_action:
-        action: perform-action
-        perform_action: script.muziek_uit
-        confirmation:
-          text: Muziek uit?
-      hold_action:
-        action: none
-      grid_options:
-        columns: 3
+      action: script.muziek_uit
+      armed_text: Uit?
       visibility:
       - condition: state
         entity: sensor.onkyo_bron
@@ -4633,6 +4617,8 @@ views:
         - playing
         - paused
         - buffering
+      grid_options:
+        columns: 3
     - type: custom:mushroom-media-player-card
       entity: media_player.onkyo
       icon_type: none

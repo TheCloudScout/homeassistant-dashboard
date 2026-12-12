@@ -3858,3 +3858,63 @@ class HouseNowPlayingCard extends HTMLElement {
 }
 
 if (!customElements.get('house-now-playing-card')) customElements.define('house-now-playing-card', HouseNowPlayingCard);
+
+// A button that asks first, without a dialog: the first tap arms it (red, with `armed_text`), a second tap within
+// `timeout` seconds (default 4) runs `action` ("domain.service"), with `data`. Left alone it calms down again.
+class HouseArmButtonCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({mode: 'open'});
+    this.shadowRoot.innerHTML = '<style>' +
+      ':host{display:block;height:100%}' +
+      'ha-card{height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;' +
+      'cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;transition:background-color .15s}' +
+      'ha-icon{--mdc-icon-size:24px;color:rgb(var(--rgb));display:flex}' +
+      '.text{font-size:12px;font-weight:600;line-height:14px;color:#fff;display:none}' +
+      'ha-card.armed{background:rgb(var(--rgb))}ha-card.armed ha-icon{color:#fff}ha-card.armed .text{display:block}' +
+      'ha-card.busy{opacity:.5}' +
+      '</style><ha-card><ha-icon></ha-icon><span class="text"></span></ha-card>';
+    this.card = this.shadowRoot.querySelector('ha-card');
+    this.icon = this.shadowRoot.querySelector('ha-icon');
+    this.text = this.shadowRoot.querySelector('.text');
+    this.card.addEventListener('click', () => this.tap());
+  }
+
+  setConfig(config) {
+    if (!/^[a-z_]+\.[a-z0-9_]+$/.test(config?.action ?? '')) throw new Error('action must be a service, e.g. script.muziek_uit.');
+    this.config = {icon: 'mdi:power', armed_text: 'Zeker?', timeout: 4, rgb: '244,67,54', ...config};
+    this.icon.setAttribute('icon', this.config.icon);
+    this.text.textContent = this.config.armed_text;
+    this.card.style.setProperty('--rgb', this.config.rgb);
+  }
+
+  set hass(hass) { this.hass_ = hass; }
+
+  tap() {
+    if (!this.armed) {
+      this.armed = true;
+      this.card.classList.add('armed');
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => this.calm(), this.config.timeout * 1000);
+      return;
+    }
+    this.calm();
+    this.card.classList.add('busy');
+    const [domain, service] = this.config.action.split('.');
+    Promise.resolve(this.hass_?.callService(domain, service, this.config.data ?? {}))
+      .catch(() => {})
+      .finally(() => setTimeout(() => this.card.classList.remove('busy'), 1500));
+  }
+
+  calm() {
+    clearTimeout(this.timer);
+    this.armed = false;
+    this.card.classList.remove('armed');
+  }
+
+  disconnectedCallback() { this.calm(); }
+  getCardSize() { return 1; }
+  getGridOptions() { return {columns: 3, rows: 1}; }
+}
+
+if (!customElements.get('house-arm-button-card')) customElements.define('house-arm-button-card', HouseArmButtonCard);
