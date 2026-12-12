@@ -1569,8 +1569,8 @@
           message: '{% if trigger.id == ''test'' %}Testmelding van {{ now().strftime(''%H:%M'')
             }}. De Cerbo werkt gewoon.{% else %}Sinds {{ (now() - timedelta(minutes=3)).strftime(''%H:%M'')
             }} komen er geen gegevens van de Victron Cerbo GX. De thuisbatterij wordt
-            nu niet aangestuurd. Kijk of de netwerkkabel van de Cerbo nog vastzit.{%
-            endif %}'
+            nu niet aangestuurd. Controleer de netwerkkabel en herstart eventueel
+            de Cerbo om het probleem te verhelpen.{% endif %}'
           data:
             tag: cerbo-onbereikbaar
             group: cerbo
