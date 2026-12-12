@@ -765,6 +765,18 @@ views:
           close_after: 90
           cards:
           - type: custom:house-spotify-queue-card
+        cerbo:
+          alert: true
+          icon: mdi:lan-disconnect
+          title: Cerbo GX onbereikbaar
+          text: Home Assistant krijgt al minstens 3 minuten geen gegevens van de Victron Cerbo GX. Zolang dat zo is, wordt de thuisbatterij niet aangestuurd. Kijk of de netwerkkabel van de Cerbo nog vastzit.
+          close_text: Sluiten (komt na 15 minuten terug)
+          snooze: 900
+          open_when:
+          - entity: binary_sensor.cerbo_onbereikbaar
+            state: 'on'
+          - entity: input_boolean.cerbo_alarm_test
+            state: 'on'
       pause_hidden: true
       page_after_move:
         users:

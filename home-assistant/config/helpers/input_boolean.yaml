@@ -1,5 +1,8 @@
 # UI helpers, in configuration.yaml format.
 input_boolean:
+  cerbo_alarm_test:
+    name: Cerbo-alarm test
+    icon: mdi:lan-disconnect
   huis_dev_auto_thuis:
     name: Huis DEV auto thuis
     icon: mdi:car-electric

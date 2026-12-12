@@ -1260,7 +1260,9 @@
     niet automatisch uit zolang het alarm loopt; het Huis-dashboard toont dan een
     knipperende pop-up. Na elk ''aan'' zet script.wandpaneel_helderheid_bijwerken
     de helderheid geleidelijk goed (100% overdag, 70% als het donker is, 100% bij
-    rookalarm): het display komt soms terug op de lichtsensorwaarde (bijv. 19).'
+    rookalarm): het display komt soms terug op de lichtsensorwaarde (bijv. 19). De
+    melding Cerbo onbereikbaar (of de test daarvan) zet het scherm ook aan, met de
+    gewone helderheid; daarna gaat het weer uit zonder beweging.'
   triggers:
   - trigger: state
     entity_id: binary_sensor.wandpaneel_motion
@@ -1296,6 +1298,12 @@
     - input_boolean.rookalarm_test
     to: 'on'
     id: alarm
+  - trigger: state
+    entity_id:
+    - binary_sensor.cerbo_onbereikbaar
+    - input_boolean.cerbo_alarm_test
+    to: 'on'
+    id: aan
   conditions: []
   actions:
   - choose:

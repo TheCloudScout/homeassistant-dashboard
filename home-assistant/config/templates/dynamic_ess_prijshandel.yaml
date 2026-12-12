@@ -285,3 +285,18 @@
         laatste_stap: "{{ besparing.stap }}"
         koopprijs: "{{ besparing.koop }}"
         verkoopprijs: "{{ besparing.verkoop }}"
+
+# --- Cerbo GX onbereikbaar (Claude, 12 dec 2026) -----------------------------
+# Aan als de Victron-gegevens 3 minuten weg zijn: de victron_gx-integratie probeert elke 2 minuten opnieuw, dus dan is
+# er een nieuwe poging mislukt. Grid, zonnestroom en de Dynamic ESS-strategie tegelijk weg = de Cerbo zelf (12 dec: de
+# netwerkkabel zat los). Zonder Cerbo op het netwerk krijgt de thuisbatterij geen netmeterwaarde en wordt niet gestuurd.
+# Opent de rode melding 'cerbo' op het Huis-dashboard (en zet het wandpaneel aan).
+- binary_sensor:
+    - name: Cerbo onbereikbaar
+      unique_id: cerbo_onbereikbaar
+      device_class: problem
+      icon: mdi:lan-disconnect
+      delay_on: "00:03:00"
+      state: >-
+        {{ ['sensor.grid_power', 'sensor.rs_48_6000_100_l1_pv_power_total', 'sensor.ac_system_0_dynamic_ess_strategy']
+           | map('states') | select('in', ['unavailable', 'unknown']) | list | count == 3 }}
