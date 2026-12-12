@@ -1527,3 +1527,69 @@
     data:
       timestamp: '{{ now().timestamp() }}'
   mode: single
+- id: cerbo_onbereikbaar_melding
+  alias: 'Cerbo onbereikbaar: melding naar iPhone'
+  description: Melding op Koos' iPhone (time-sensitive) als binary_sensor.cerbo_onbereikbaar
+    aan gaat (3 minuten geen Victron-gegevens) en een vervangende melding als de Cerbo
+    terug is. input_boolean.cerbo_alarm_test stuurt een testmelding. Op het Huis-dashboard
+    opent dan ook de rode melding cerbo.
+  triggers:
+  - trigger: state
+    entity_id: binary_sensor.cerbo_onbereikbaar
+    from: 'off'
+    to: 'on'
+    id: weg
+  - trigger: state
+    entity_id: input_boolean.cerbo_alarm_test
+    from: 'off'
+    to: 'on'
+    id: test
+  - trigger: state
+    entity_id: binary_sensor.cerbo_onbereikbaar
+    from: 'on'
+    to: 'off'
+    id: terug
+  - trigger: state
+    entity_id: input_boolean.cerbo_alarm_test
+    from: 'on'
+    to: 'off'
+    id: test_terug
+  conditions: []
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id:
+        - weg
+        - test
+      sequence:
+      - action: notify.mobile_app_koos_iphone
+        data:
+          title: '{{ ''TEST: '' if trigger.id == ''test'' else '''' }}Cerbo GX onbereikbaar'
+          message: '{% if trigger.id == ''test'' %}Testmelding van {{ now().strftime(''%H:%M'')
+            }}. De Cerbo werkt gewoon.{% else %}Sinds {{ (now() - timedelta(minutes=3)).strftime(''%H:%M'')
+            }} komen er geen gegevens van de Victron Cerbo GX. De thuisbatterij wordt
+            nu niet aangestuurd. Kijk of de netwerkkabel van de Cerbo nog vastzit.{%
+            endif %}'
+          data:
+            tag: cerbo-onbereikbaar
+            group: cerbo
+            push:
+              interruption-level: time-sensitive
+    - conditions:
+      - condition: trigger
+        id:
+        - terug
+        - test_terug
+      sequence:
+      - action: notify.mobile_app_koos_iphone
+        data:
+          title: '{{ ''TEST: '' if trigger.id == ''test_terug'' else '''' }}Cerbo
+            GX weer bereikbaar'
+          message: '{% if trigger.id == ''test_terug'' %}Einde van de test ({{ now().strftime(''%H:%M'')
+            }}).{% else %}De Victron-gegevens komen sinds {{ now().strftime(''%H:%M'')
+            }} weer binnen; de thuisbatterij wordt weer aangestuurd.{% endif %}'
+          data:
+            tag: cerbo-onbereikbaar
+            group: cerbo
+  mode: queued
