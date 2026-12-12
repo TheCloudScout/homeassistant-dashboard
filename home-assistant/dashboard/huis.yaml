@@ -1003,17 +1003,9 @@ views:
         style:
           .: 'ha-card { height: 100%; } .container, .row, .content { height: 100% !important; padding: 0 !important; justify-content: center; align-items: center; } ha-tile-info { display: none; }'
           ha-tile-icon$: '.container { width: 104px !important; height: 104px !important; border-radius: 10px !important; } img { width: 104px !important; height: 104px !important; object-fit: cover; border-radius: 10px; } ::slotted(img) { width: 104px !important; height: 104px !important; object-fit: cover; border-radius: 10px; }'
-    - type: custom:mushroom-template-card
+    - type: custom:house-now-playing-card
       entity: media_player.onkyo
-      icon: ''
-      color: green
-      primary: '{{ state_attr(''media_player.onkyo'', ''media_title'') or ''Muziek'' }}'
-      secondary: '{% set a = state_attr(''media_player.onkyo'', ''media_artist'') %}{{ a or ''Spotify'' }}{{ '' (gepauzeerd)'' if is_state(''media_player.onkyo'', ''paused'') else '''' }}'
-      tap_action:
-        action: fire-dom-event
-        huis_gebied: Muziek
-      hold_action:
-        action: more-info
+      popup: nu
       visibility:
       - condition: state
         entity: sensor.onkyo_bron
@@ -4601,16 +4593,9 @@ views:
         style:
           .: 'ha-card { height: 100%; } .container, .row, .content { height: 100% !important; padding: 0 !important; justify-content: center; align-items: center; } ha-tile-info { display: none; }'
           ha-tile-icon$: '.container { width: 104px !important; height: 104px !important; border-radius: 10px !important; } img { width: 104px !important; height: 104px !important; object-fit: cover; border-radius: 10px; } ::slotted(img) { width: 104px !important; height: 104px !important; object-fit: cover; border-radius: 10px; }'
-    - type: custom:mushroom-template-card
+    - type: custom:house-now-playing-card
       entity: media_player.onkyo
-      icon: ''
-      color: green
-      primary: '{{ state_attr(''media_player.onkyo'', ''media_title'') or ''Muziek'' }}'
-      secondary: '{% set a = state_attr(''media_player.onkyo'', ''media_artist'') %}{{ a or ''Spotify'' }}{{ '' (gepauzeerd)'' if is_state(''media_player.onkyo'', ''paused'') else '''' }}'
-      tap_action:
-        action: more-info
-      hold_action:
-        action: more-info
+      popup: nu
       visibility:
       - condition: state
         entity: sensor.onkyo_bron

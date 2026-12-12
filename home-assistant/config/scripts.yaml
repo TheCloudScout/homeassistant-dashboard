@@ -116,6 +116,14 @@ muziek_woonkamer:
       default: true
       selector:
         boolean: {}
+    los:
+      name: Los nummer
+      description: Alleen dit nummer (een spotify:track:), niet het album eromheen.
+        Daarna gaat Spotify zelf verder met vergelijkbare nummers (autoplay), als
+        dat aan staat in Spotify.
+      default: false
+      selector:
+        boolean: {}
   sequence:
   - variables:
       sp_shuffle: '{{ shuffle if shuffle is boolean else true }}'
@@ -175,14 +183,29 @@ muziek_woonkamer:
       - stop: De Onkyo wil niet naar de ingang PC. Zet hem met de afstandsbediening
           op PC.
         error: true
-  - action: spotcast.play_media
-    data:
-      media_player:
-        entity_id: media_player.onkyo
-      spotify_uri: '{{ playlist }}'
+  - if:
+    - condition: template
+      value_template: '{{ los is defined and los is boolean and los and playlist.startswith(''spotify:track:'')
+        }}'
+    then:
+    - action: spotcast.play_media
       data:
-        shuffle: '{{ sp_shuffle }}'
-        random: '{{ sp_random }}'
+        media_player:
+          entity_id: media_player.onkyo
+        spotify_uri: '{{ playlist }}'
+        data:
+          shuffle: '{{ sp_shuffle }}'
+          random: '{{ sp_random }}'
+          track_context: track
+    else:
+    - action: spotcast.play_media
+      data:
+        media_player:
+          entity_id: media_player.onkyo
+        spotify_uri: '{{ playlist }}'
+        data:
+          shuffle: '{{ sp_shuffle }}'
+          random: '{{ sp_random }}'
   - wait_template: '{{ is_state(''media_player.onkyo'', ''playing'') }}'
     timeout: 00:00:20
     continue_on_timeout: true

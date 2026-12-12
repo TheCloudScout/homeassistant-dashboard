@@ -7,6 +7,8 @@ fetches both now.
 Websocket command huis_spotify/search {query, limit}: songs, artists and albums in one Spotify search, with covers.
 Websocket command huis_spotify/now: what plays now and the track list of its album or playlist (or, when Spotify
 won't list it, the queue). huis_spotify/play {uri, context_uri, source}: jump to that song.
+huis_spotify/radio {uri}: the song radio playlist of a song (Spotify's "Go to song radio"). That one only exists in
+Spotify's own (unofficial) API, reached with Spotcast's desktop token like Spotcast does itself; it may stop working.
 """
 
 from __future__ import annotations
@@ -335,8 +337,40 @@ async def ws_play(hass: HomeAssistant, connection, msg: dict) -> None:
         connection.send_error(msg["id"], "spotify_refused", f"Spotify answered {status}")
 
 
+@websocket_api.websocket_command({vol.Required("type"): "huis_spotify/radio", vol.Required("uri"): str})
+@websocket_api.async_response
+async def ws_radio(hass: HomeAssistant, connection, msg: dict) -> None:
+    """{uri: spotify:playlist:..., name} of the song radio of a track (unofficial endpoint, so it may fail)."""  # scrub:allow
+    uri = msg["uri"]
+    if not uri.startswith("spotify:track:"):
+        connection.send_error(msg["id"], "not_a_track", "Song radio needs a spotify:track: uri")
+        return
+    try:
+        from custom_components.spotcast.spotify import SpotifyAccount
+        from custom_components.spotcast.utils import get_account_entry
+
+        account = await SpotifyAccount.async_from_config_entry(hass, get_account_entry(hass))
+        private = await account.async_get_token("private")
+        session = async_get_clientsession(hass)
+        async with session.get(f"https://spclient.wg.spotify.com/inspiredby-mix/v2/seed_to_playlist/{uri}?response-format=json",
+                               headers={"Authorization": "Bearer " + private, "Accept": "application/json"},
+                               timeout=ClientTimeout(total=15)) as response:
+            data = await response.json(content_type=None) if response.status == 200 else None
+            status = response.status
+    except Exception as exc:
+        connection.send_error(msg["id"], "radio_failed", str(exc))
+        return
+    items = (data or {}).get("mediaItems") or []
+    radio = next((i.get("uri") for i in items if str(i.get("uri", "")).startswith("spotify:playlist:")), None)
+    if not radio:
+        connection.send_error(msg["id"], "radio_failed", f"Spotify answered {status} without a radio playlist")
+        return
+    connection.send_result(msg["id"], {"uri": radio})
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if not hass.data.get(DOMAIN + "_ws"):
+        websocket_api.async_register_command(hass, ws_radio)
         websocket_api.async_register_command(hass, ws_search)
         websocket_api.async_register_command(hass, ws_now)
         websocket_api.async_register_command(hass, ws_play)

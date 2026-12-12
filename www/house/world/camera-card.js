@@ -3474,8 +3474,8 @@ if (!customElements.get('house-climate-card')) customElements.define('house-clim
 
 
 // Search Spotify for songs, artists and albums (through the Huis Spotify integration, websocket huis_spotify/search) and
-// play a result in the living room (script.muziek_woonkamer: artists shuffled, songs and albums in order; a song plays
-// its album from that song on). Meant for a pop-up of the house camera card: after a tap it closes that pop-up.
+// play a result in the living room (script.muziek_woonkamer: artists shuffled, albums in order, a song starts its song
+// radio through huis_spotify/radio, or plays on its own when there is no radio). Meant for a pop-up of the house camera card: after a tap it closes that pop-up.
 // Options: script (default script.muziek_woonkamer), limit (per kind, 1-10, default 6), placeholder.
 class HouseSpotifySearchCard extends HTMLElement {
   constructor() {
@@ -3602,7 +3602,21 @@ class HouseSpotifySearchCard extends HTMLElement {
     button.classList.add('playing');
     const [domain, service] = (this.config.script ?? 'script.muziek_woonkamer').split('.');
     // The script runs until the music plays (up to half a minute): no waiting here.
-    Promise.resolve(this.hass_.callService(domain, service, {playlist: item.uri, shuffle: item.type === 'artist', random: false})).catch(() => {});
+    // A song starts its song radio (Spotify's "Go to song radio": that song, then similar ones). When Spotify won't give
+    // the radio, the song plays on its own and Spotify's autoplay can carry on after it.
+    const start = async () => {
+      let data = {playlist: item.uri, shuffle: item.type === 'artist', random: false};
+      if (item.type === 'track') {
+        try {
+          const radio = await this.hass_.callWS({type: 'huis_spotify/radio', uri: item.uri});
+          data = {playlist: radio.uri, shuffle: false, random: false};
+        } catch {
+          data.los = true;
+        }
+      }
+      await this.hass_.callService(domain, service, data);
+    };
+    start().catch(() => {});
     setTimeout(() => {
       button.classList.remove('playing');
       this.dispatchEvent(new CustomEvent('ll-custom', {detail: {huis_popup_close: true}, bubbles: true, composed: true}));
@@ -3751,3 +3765,86 @@ class HouseSpotifyQueueCard extends HTMLElement {
 }
 
 if (!customElements.get('house-spotify-queue-card')) customElements.define('house-spotify-queue-card', HouseSpotifyQueueCard);
+
+// The song that plays: title, artist and how far it is ('1:23 / 4:05', counted on every second while it plays and the
+// card is on screen). A tap opens a pop-up of the house camera card (popup, e.g. the track list), holding it opens HA's
+// player. entity: a media_player (default media_player.onkyo).
+class HouseNowPlayingCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({mode: 'open'});
+    this.shadowRoot.innerHTML = '<style>' +
+      ':host{display:block;height:100%}' +
+      'ha-card{height:100%;box-sizing:border-box;padding:0 12px;display:flex;align-items:center;gap:12px;cursor:pointer;' +
+      '-webkit-tap-highlight-color:transparent;user-select:none}' +
+      '.text{flex:1;min-width:0;display:flex;flex-direction:column}' +
+      '.title,.artist{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.title{font-size:var(--card-primary-font-size,14px);font-weight:var(--card-primary-font-weight,bold);line-height:var(--card-primary-line-height,20px);color:var(--primary-text-color)}' +
+      '.artist{font-size:var(--card-secondary-font-size,12px);line-height:var(--card-secondary-line-height,16px);color:var(--secondary-text-color)}' +
+      '.time{flex:none;font-size:13px;color:var(--secondary-text-color);font-variant-numeric:tabular-nums;white-space:nowrap}' +
+      '</style><ha-card><div class="text"><span class="title"></span><span class="artist"></span></div><span class="time"></span></ha-card>';
+    const $ = s => this.shadowRoot.querySelector(s);
+    this.el = {card: $('ha-card'), title: $('.title'), artist: $('.artist'), time: $('.time')};
+    // Tap and hold, like HA's own cards: held 500 ms is a hold.
+    this.el.card.addEventListener('pointerdown', () => {
+      this.held = false;
+      clearTimeout(this.holdTimer);
+      this.holdTimer = setTimeout(() => { this.held = true; this.more(); }, 500);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'pointerleave']) this.el.card.addEventListener(type, () => clearTimeout(this.holdTimer));
+    this.el.card.addEventListener('click', () => {
+      if (this.held) return;
+      if (this.config.popup) this.dispatchEvent(new CustomEvent('ll-custom', {detail: {huis_popup: this.config.popup}, bubbles: true, composed: true}));
+      else this.more();
+    });
+  }
+
+  setConfig(config) {
+    if (config.entity !== undefined && !/^media_player\.[a-z0-9_]+$/.test(config.entity)) throw new Error('entity must be a media_player.');
+    this.config = {entity: 'media_player.onkyo', ...config};
+  }
+
+  more() { this.dispatchEvent(new CustomEvent('hass-more-info', {detail: {entityId: this.config.entity}, bubbles: true, composed: true})); }
+
+  set hass(hass) {
+    this.hass_ = hass;
+    const s = hass.states[this.config.entity];
+    if (s === this.stateObj) return;
+    this.stateObj = s;
+    const a = s?.attributes ?? {};
+    this.el.title.textContent = a.media_title || 'Muziek';
+    this.el.artist.textContent = (a.media_artist || 'Spotify') + (s?.state === 'paused' ? ' (gepauzeerd)' : '');
+    this.tick();
+    this.arm();
+  }
+
+  connectedCallback() { this.arm(); }
+  disconnectedCallback() { clearInterval(this.timer); this.timer = null; }
+
+  // The clock only runs while it plays; tick() itself skips the work while the card isn't on screen.
+  arm() {
+    const playing = this.stateObj?.state === 'playing' && this.isConnected;
+    if (playing && !this.timer) this.timer = setInterval(() => this.tick(), 1000);
+    if (!playing && this.timer) { clearInterval(this.timer); this.timer = null; }
+  }
+
+  tick() {
+    if (this.timer && !this.getClientRects().length) return;
+    const s = this.stateObj, a = s?.attributes ?? {};
+    const duration = Number(a.media_duration);
+    let position = Number(a.media_position);
+    if (s?.state === 'playing' && Number.isFinite(position)) {
+      const at = Date.parse(a.media_position_updated_at ?? '');
+      if (Number.isFinite(at)) position += (Date.now() - at) / 1000;
+    }
+    const fmt = sec => { sec = Math.max(0, Math.floor(sec)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); };
+    let text = '';
+    if (Number.isFinite(duration) && duration > 0) text = fmt(Number.isFinite(position) ? Math.min(position, duration) : 0) + ' / ' + fmt(duration);
+    if (text !== this.timeText) { this.timeText = text; this.el.time.textContent = text; }
+  }
+
+  getCardSize() { return 1; }
+  getGridOptions() { return {columns: 12, rows: 1}; }
+}
+
+if (!customElements.get('house-now-playing-card')) customElements.define('house-now-playing-card', HouseNowPlayingCard);
