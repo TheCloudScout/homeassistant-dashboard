@@ -257,7 +257,11 @@ class HouseCameraCard extends HTMLElement {
     // The helper depends on who is logged in.
     this.onArea = event => {
       const option = event.detail?.huis_gebied;
-      if (typeof option === 'string' && option) this.selectArea(option);
+      // area_popups: a tap on the area that is already shown opens its pop-up instead (Muziek --> Zoeken). Still
+      // inside the tap, so a text field in it may bring up the keyboard.
+      const again = typeof option === 'string' ? this.areaPopups?.[option] : undefined;
+      if (again && this.popups?.[again] && this.states?.[this.entityFor()]?.state === option) this.openPopup(again);
+      else if (typeof option === 'string' && option) this.selectArea(option);
       const popup = event.detail?.huis_popup;
       if (typeof popup === 'string' && this.popups?.[popup]) this.openPopup(popup);
       // A card inside a pop-up closes it with {huis_popup_close: true} (an alarm stays).
@@ -404,6 +408,11 @@ class HouseCameraCard extends HTMLElement {
       if (test.users !== undefined && !(Array.isArray(test.users) && test.users.every(u => typeof u === 'string'))) {
         throw new Error('popup_test.users must be a list of user names.');
       }
+    }
+    const areaPopups = config.area_popups;
+    if (areaPopups !== undefined && !(areaPopups && typeof areaPopups === 'object' && !Array.isArray(areaPopups) &&
+        Object.values(areaPopups).every(name => typeof name === 'string' && config.popups?.[name]))) {
+      throw new Error('area_popups must map an area to the name of one of the pop-ups.');
     }
     const vstep = config.volume_step;
     if (vstep !== undefined && !(vstep && /^media_player\.[a-z0-9_]+$/.test(vstep.entity ?? '') && /^script\.[a-z0-9_]+$/.test(vstep.script ?? ''))) {
@@ -566,6 +575,7 @@ class HouseCameraCard extends HTMLElement {
     this.timingLog = config.timing_log === true;
     this.layoutLog = config.layout_log === true;
     this.volumeStep = config.volume_step;
+    this.areaPopups = config.area_popups;
     this.pauseHidden = config.pause_hidden === true;
     this.pageAfterMove = after === true ? {} : after || undefined;
     this.popupTest = test === true ? {} : test || undefined;
