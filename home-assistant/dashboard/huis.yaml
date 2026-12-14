@@ -3245,7 +3245,7 @@ views:
           - 0
           - 1
         chart:
-          height: 300
+          height: 321
         markers:
           size: 0
       series:
@@ -3316,6 +3316,7 @@ views:
           return grid.map((t, i) => [t, i === a ? min : i === b ? max : null]);
       grid_options:
         columns: full
+        rows: 6
       layout: classic
       modern_tooltip:
         enabled: false
@@ -4067,7 +4068,7 @@ views:
         legend:
           show: true
         chart:
-          height: 300
+          height: 321
         stroke:
           curve: stepline
         xaxis:
@@ -4158,6 +4159,7 @@ views:
         yaxis_id: prijs
       grid_options:
         columns: full
+        rows: 6
       layout: classic
       modern_tooltip:
         enabled: false
@@ -4174,7 +4176,7 @@ views:
       update_interval: 1h
       apex_config:
         chart:
-          height: 240
+          height: 257
         legend:
           show: false
         plotOptions:
@@ -4226,6 +4228,7 @@ views:
             return [m.getTime(), Math.round((last - before) * 100) / 100]; });
       grid_options:
         columns: full
+        rows: 5
       yaxis:
       - min: ~0
         decimals: 0
