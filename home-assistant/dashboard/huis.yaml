@@ -3518,7 +3518,7 @@ views:
             forceNiceScale: true
         apex_config:
           chart:
-            height: 220
+            height: 198
           legend:
             show: true
           xaxis:
@@ -3607,6 +3607,7 @@ views:
             #header__states > #states__state:last-child #state__name::after { content: "{{ state_attr('sensor.zonnestroom_recorddag', 'datum') }}"; }
       grid_options:
         columns: full
+        rows: 5
       refresh: 300
     - type: custom:apexcharts-card
       header:
@@ -3676,10 +3677,10 @@ views:
           in_header: false
           datalabels: true
         data_generator: |-
-          // Solar per day, last 10 days (today included). Past days: the daily change of the Victron PV counter from HA's
-          // statistics (GoodWe added for days before the switch). Today: sensor.zonnestroom_recorddag, the same live figure as
-          // 'Vandaag' in the chart above (statistics lag up to an hour).
-          const ids = ['sensor.zonnepanelen_victron_energie', 'sensor.inverter_goodwe_energy'];
+          // Solar per day, last 10 days (today included). Past days: the six MPPT trackers' own daily yields from HA's daily
+          // statistics (the Multi RS units count these themselves, so a Cerbo outage loses nothing). Today:
+          // sensor.zonnestroom_recorddag, the same live sum as 'Vandaag' in the chart above (statistics lag up to an hour).
+          const ids = ['dak_wnw', 'dak_boven', 'dak_midden', 'dak_onder', 'garage_noord', 'garage_zuid'].map(t => 'sensor.zonnepanelen_' + t + '_vandaag');
           const now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 9);
           // One cached request, renewed every 10 minutes. A failed or hanging request (e.g. while the app reconnects) is
           // dropped after 15 s, so the next update tries again; today's bar never waits for it.
@@ -3723,7 +3724,7 @@ views:
       update_interval: 1h
       apex_config:
         chart:
-          height: 240
+          height: 257
         legend:
           show: true
           clusterGroupedSeries: false
@@ -3999,6 +4000,7 @@ views:
           return pick('terug', 0);
       grid_options:
         columns: full
+        rows: 5
     visibility:
     - condition: or
       conditions:
