@@ -4471,7 +4471,7 @@ views:
           return grid.map((t, i) => [t + q / 2, i === 0 ? 0 : i === 1 ? m4 : null]);
       apex_config:
         chart:
-          height: 260
+          height: 296
         legend:
           show: true
         xaxis:
@@ -4499,6 +4499,7 @@ views:
               }
       grid_options:
         columns: full
+        rows: 5
       layout: classic
       modern_tooltip:
         enabled: false
