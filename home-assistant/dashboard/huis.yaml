@@ -3455,8 +3455,8 @@ views:
         style: 'ha-card { --card-primary-font-size: 20px; --card-primary-line-height: 26px; --ha-tile-info-primary-font-size: 20px; --ha-tile-info-primary-line-height: 26px; --tile-info-primary-font-size: 20px; --tile-info-primary-line-height: 26px; }'
     - type: custom:mushroom-template-card
       entity: sensor.besparing_victron
-      primary: '{% set v = states(''sensor.besparing_victron'') %}Bespaard: {{ ''€ '' ~ (v | float | round(0) | int) if v | is_number else ''-'' }}'
-      secondary: '{% set d = state_attr(''sensor.besparing_victron'', ''delen'') or {} %}{% set s = state_attr(''sensor.besparing_victron'', ''sinds'') %}{% set m = [''januari'', ''februari'', ''maart'', ''april'', ''mei'', ''juni'', ''juli'', ''augustus'', ''september'', ''oktober'', ''november'', ''december''] %}{% macro eur(x) %}€ {{ (x | float(0)) | round(0) | int }}{% endmacro %}Thuisbatterij {{ eur(d.thuisbatterij) }}, zon direct gebruikt {{ eur(d.zon_eigen_gebruik) }}, teruggeleverd {{ eur(d.zon_teruggeleverd) }}{% if s %} (sinds {{ s[8:10] | int }} {{ m[s[5:7] | int - 1] }}){% endif %}'
+      primary: '{% set v = states(''sensor.besparing_victron'') %}{% set s = state_attr(''sensor.besparing_victron'', ''sinds'') %}{% set m = [''januari'', ''februari'', ''maart'', ''april'', ''mei'', ''juni'', ''juli'', ''augustus'', ''september'', ''oktober'', ''november'', ''december''] %}Bespaard{% if s %} sinds {{ s[8:10] | int }} {{ m[s[5:7] | int - 1] }}{% endif %}: {{ ''€ '' ~ (v | float | round(0) | int) if v | is_number else ''-'' }}'
+      secondary: '{% set a = states.sensor.besparing_victron.attributes %}{% macro eur(x) %}€ {{ (x | float(0)) | round(0) | int }}{% endmacro %}Zon direct gebruikt {{ eur(a.zon_eigen_gebruik) }}, teruggeleverd {{ eur(a.zon_teruggeleverd) }}, opgeslagen zon {{ eur(a.opgeslagen_zon) }}, prijshandel {{ eur(a.prijshandel) }}'
       icon: mdi:piggy-bank-outline
       color: '#f48fb1'
       tap_action:

@@ -200,6 +200,12 @@
 #   thuisbatterij      battery to the house at the buy price + battery to the grid at the sell price
 #                      - grid energy into the battery at the buy price (solar into the battery is free; it earns
 #                      when it comes back out, at the price of that moment)
+# The battery part is split in two (14 Dec 2026, Koos):
+#   prijshandel        what Dynamic ESS earned by choosing when to charge, use and sell: exactly the steps of
+#                      sensor.dynamic_ess_prijshandel (the monthly chart), plus EUR 5.87 from 3-6 Dec before
+#                      Dynamic ESS was on (rebuilt from the hourly statistics)
+#   opgeslagen_zon     the rest = solar stored in the battery, valued at the price when it went in (check on
+#                      14 Dec: 12.75 this way, 35.0 kWh solar into the battery x price = 12.89)
 # Export is taken from solar first, the rest from the battery. Sell price = buy price until 1 Jan 2027 (salderen),
 # then the quarter's price without energy tax (as sensor.stroomprijs_teruglevering). Charging from the grid costs in
 # its own step and earns back later, so the total can dip while the battery fills from the grid at night.
@@ -223,6 +229,13 @@
       {%- set last = last if last is mapping else begin.tellers -%}
       {%- set deel = state_attr(me, 'delen') -%}
       {%- set deel = deel if deel is mapping else begin.delen -%}
+      {%- set hv = states('sensor.dynamic_ess_prijshandel') | float(none) -%}
+      {%- set h_oud = state_attr(me, 'prijshandel') -%}
+      {%- set h_teller = state_attr(me, 'prijshandel_teller') -%}
+      {#- First run (14 Dec 2026): EUR 5.87 from before Dynamic ESS + the trading sensor's total so far. -#}
+      {%- if h_oud is not number -%}{%- set h_oud = 5.87 + (hv if hv is number else 0) -%}{%- set h_teller = hv -%}{%- endif -%}
+      {%- set handel = h_oud + (hv - h_teller if hv is number and h_teller is number else 0) -%}
+      {%- set h_teller = hv if hv is number else h_teller -%}
       {%- set ns = namespace(now={}, d={}, ok=true) -%}
       {%- for key, group in ids.items() -%}
         {%- set vals = group | map('states') | map('float', none) | list -%}
@@ -262,10 +275,12 @@
           {%- set ns2.delen = dict(ns2.delen, **{k: ((deel.get(k) or 0) + v) | round(4)}) -%}
         {%- endfor -%}
         {{ {'delen': ns2.delen, 'totaal': (ns2.delen.values() | sum) | round(2), 'tellers': ns.now,
-            'stap': (stap.values() | sum) | round(4), 'koop': koop | round(5), 'verkoop': verkoop | round(5)} }}
+            'stap': (stap.values() | sum) | round(4), 'koop': koop | round(5), 'verkoop': verkoop | round(5),
+            'prijshandel': handel | round(4), 'prijshandel_teller': h_teller} }}
       {%- else -%}
         {#- A meter or the price is missing: nothing is booked and no counter moves on, so the next complete step takes it all. -#}
-        {{ {'delen': deel, 'totaal': (deel.values() | sum) | round(2), 'tellers': last, 'stap': 0, 'koop': koop, 'verkoop': verkoop} }}
+        {{ {'delen': deel, 'totaal': (deel.values() | sum) | round(2), 'tellers': last, 'stap': 0, 'koop': koop, 'verkoop': verkoop,
+            'prijshandel': handel | round(4), 'prijshandel_teller': h_teller} }}
       {%- endif -%}
   sensor:
     - name: Besparing Victron
@@ -279,6 +294,9 @@
         zon_eigen_gebruik: "{{ besparing.delen.zon_eigen_gebruik | round(2) }}"
         zon_teruggeleverd: "{{ besparing.delen.zon_teruggeleverd | round(2) }}"
         thuisbatterij: "{{ besparing.delen.thuisbatterij | round(2) }}"
+        opgeslagen_zon: "{{ (besparing.delen.thuisbatterij - besparing.prijshandel) | round(2) }}"
+        prijshandel: "{{ besparing.prijshandel }}"
+        prijshandel_teller: "{{ besparing.prijshandel_teller }}"
         sinds: "2026-12-03"
         delen: "{{ besparing.delen }}"
         tellers: "{{ besparing.tellers }}"
