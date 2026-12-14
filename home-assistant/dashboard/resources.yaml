@@ -1,6 +1,6 @@
 # Dashboard resources (Settings > Dashboards > Resources).
 - type: module
-  url: /local/community/apexcharts-card/apexcharts-card.js?v=331701152-v2.5.1
+  url: /local/community/apexcharts-card/apexcharts-card.js?v=331701152-v3.0.0
 - type: module
   url: /local/community/lovelace-mushroom/mushroom.js?v=444350375-v5.4.0
 - type: module
