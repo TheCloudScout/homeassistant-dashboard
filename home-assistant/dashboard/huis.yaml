@@ -3206,6 +3206,7 @@ views:
         show: true
         title: Stroomprijs vandaag en morgen
         show_states: false
+        colorize_states: false
       graph_span: 48h
       span:
         start: day
@@ -3308,6 +3309,9 @@ views:
           return grid.map((t, i) => [t, i === a ? min : i === b ? max : null]);
       grid_options:
         columns: full
+      layout: classic
+      modern_tooltip:
+        enabled: false
     visibility:
     - condition: or
       conditions:
@@ -3373,6 +3377,9 @@ views:
       grid_options:
         columns: 12
         rows: 5
+      layout: classic
+      modern_tooltip:
+        enabled: false
     - type: custom:mushroom-template-card
       entity: sensor.thuisbatterij_vermogen
       primary: '{% set w = states(''sensor.thuisbatterij_vermogen'') | float(''none'') %}{% if w is not number %}Laden / ontladen{% elif w > 50 %}Laden{% elif w < -50 %}Ontladen{% else %}In rust{% endif %}'
@@ -3605,6 +3612,9 @@ views:
             #header__states > #states__state:last-child { text-align: right; }
             #header__states > #states__state:last-child #state__value { margin-left: auto; }
             #header__states > #states__state:last-child #state__name::after { content: "{{ state_attr('sensor.zonnestroom_recorddag', 'datum') }}"; }
+        layout: classic
+        modern_tooltip:
+          enabled: false
       grid_options:
         columns: full
         rows: 5
@@ -3614,6 +3624,7 @@ views:
         show: true
         title: Zonnestroom laatste 10 dagen
         show_states: false
+        colorize_states: false
       graph_span: 10d
       span:
         end: day
@@ -3711,11 +3722,15 @@ views:
       grid_options:
         columns: full
         rows: 4
+      layout: classic
+      modern_tooltip:
+        enabled: false
     - type: custom:apexcharts-card
       header:
         show: true
         title: Zonnestroom per maand
         show_states: false
+        colorize_states: false
       graph_span: 340d
       span:
         end: month
@@ -4001,6 +4016,9 @@ views:
       grid_options:
         columns: full
         rows: 5
+      layout: classic
+      modern_tooltip:
+        enabled: false
     visibility:
     - condition: or
       conditions:
@@ -4034,6 +4052,7 @@ views:
         show: true
         title: Dynamic ESS laadplan
         show_states: false
+        colorize_states: false
       graph_span: 48h
       span:
         start: day
@@ -4151,11 +4170,15 @@ views:
         yaxis_id: prijs
       grid_options:
         columns: full
+      layout: classic
+      modern_tooltip:
+        enabled: false
     - type: custom:apexcharts-card
       header:
         show: true
         title: Dynamic ESS opbrengst prijshandel per maand
         show_states: false
+        colorize_states: false
       graph_span: 340d
       span:
         end: month
@@ -4220,6 +4243,9 @@ views:
         decimals: 0
         apex_config:
           forceNiceScale: true
+      layout: classic
+      modern_tooltip:
+        enabled: false
     visibility:
     - condition: or
       conditions:
@@ -4250,6 +4276,8 @@ views:
     - type: custom:apexcharts-card
       header:
         show: false
+        show_states: false
+        colorize_states: false
       graph_span: 8h
       update_interval: 5min
       yaxis:
@@ -4483,6 +4511,9 @@ views:
               }
       grid_options:
         columns: full
+      layout: classic
+      modern_tooltip:
+        enabled: false
     column_span: 2
     visibility:
     - condition: or
