@@ -1593,3 +1593,61 @@
             tag: cerbo-onbereikbaar
             group: cerbo
   mode: queued
+- id: kerstverlichting_entree_beweging
+  alias: 'Kerstverlichting: aan bij beweging in de entree, uit met Beneden'
+  description: 'Van 6 december (na Sinterklaas) tot en met Driekoningen (6 januari).
+    Beweging bij een van de twee Entree-sensoren zet de kerstverlichting aan, overdag
+    vanaf 06:00 altijd. Tussen 20:00 en 06:00 alleen als Beneden (Hue-zone Begane
+    grond) nog aan is: is die uit, dan liggen we op bed en blijft de boom uit. Gaat
+    Beneden tussen 20:00 en 06:00 uit (naar bed), dan gaat de kerstverlichting mee
+    uit.'
+  triggers:
+  - trigger: state
+    entity_id:
+    - binary_sensor.entree_sensor_1_motion
+    - binary_sensor.entree_sensor_2_motion
+    to: 'on'
+    id: beweging
+  - trigger: state
+    entity_id: light.begane_grond
+    from: 'on'
+    to: 'off'
+    id: naar_bed
+  conditions:
+  - condition: template
+    value_template: '{% set d = now() %}{{ (d.month == 12 and d.day >= 6) or (d.month
+      == 1 and d.day <= 6) }}'
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: beweging
+      - condition: state
+        entity_id: light.kerstverlichting
+        state: 'off'
+      - condition: or
+        conditions:
+        - condition: time
+          after: 06:00:00
+          before: '20:00:00'
+        - condition: state
+          entity_id: light.begane_grond
+          state: 'on'
+      sequence:
+      - action: light.turn_on
+        target:
+          entity_id: light.kerstverlichting
+    - conditions:
+      - condition: trigger
+        id: naar_bed
+      - condition: time
+        after: '20:00:00'
+        before: 06:00:00
+      - condition: state
+        entity_id: light.kerstverlichting
+        state: 'on'
+      sequence:
+      - action: light.turn_off
+        target:
+          entity_id: light.kerstverlichting
+  mode: single
