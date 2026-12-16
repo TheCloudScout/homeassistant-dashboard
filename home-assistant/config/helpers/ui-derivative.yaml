@@ -15,16 +15,3 @@
       hours: 0
       minutes: 6
       seconds: 0
-- title: PV - Derivative
-  entities:
-  - sensor.pv_derivative
-  options:
-    source: sensor.inverter_goodwe_energy
-    round: 0.0
-    time_window:
-      hours: 0
-      minutes: 0
-      seconds: 0
-    unit_prefix: null
-    unit_time: h
-    max_sub_interval: null

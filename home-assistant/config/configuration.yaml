@@ -23,16 +23,6 @@ template:
     name: Climate last preset mode
     state: home
 
-- sensor:
-  - unit_of_measurement: kWh
-    default_entity_id: sensor.electricity_meter_power_consumption_nosun
-    icon: mdi:lightning-bolt
-    name: Stroom
-    state: "{% if states('sensor.electricity_meter_power_consumption')|float > 0 %}\n
-      \ {{ states('sensor.inverter_goodwe_power')|float / 1000 + states('sensor.electricity_meter_power_consumption')|float
-      }}\n{% else %}\n  {{ states('sensor.inverter_goodwe_power')|float / 1000 - states('sensor.electricity_meter_power_production')|float
-      }}\n{% endif %}"
-
 # Honeywell Evohome
 evohome:
   username: !secret evohome_username
@@ -47,6 +37,7 @@ template sneeuw: !include templates/sneeuw.yaml
 template zelfvoorzienend: !include templates/zelfvoorzienend_batterij.yaml
 template prijshandel: !include templates/dynamic_ess_prijshandel.yaml
 template zonnestroom: !include templates/zonnestroom.yaml
+template zonprognose: !include templates/zonprognose.yaml
 template ultraman_zonneladen: !include templates/ultraman_zonneladen.yaml
 
 # --- Dynamic ESS laadschema (Claude, dec 2026) -------------------------------

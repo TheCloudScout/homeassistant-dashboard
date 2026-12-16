@@ -1,0 +1,73 @@
+# Zonprognose logger (built 16 Dec 2026): every day at 15:00, when the night charge for Ultraman gets planned, store what
+# each solar forecast expects for tomorrow, so the four sources can be compared after a few months (planned March 2027).
+# The forecast sensors themselves only live in HA's 10-day history. These have a state_class, so HA keeps their hourly
+# statistics for good.
+#   forecast for day D+1 = the 15:00-16:00 hourly mean of day D
+#   actual yield of D+1  = the daily change of sensor.zonnepanelen_victron_energie (all six strings), or of the
+#                          per-string sensor.zonnepanelen_*_vandaag (also kept in long-term statistics)
+# Solcast's free plan has 2 sites, Dak OZO (strings 2-4) and Garage ZZW (string 5): compare it against strings 2-5 only.
+# All use the same geometry (tilt / direction / kWp, house rotated ~30 deg): OZO 55 / 120 / 13.23, WNW 55 / 300 / 1.8,
+# ZZW 10 / 210 / 1.8, NNO 10 / 30 / 1.8 (VRM learns from the production itself and needs none). A source that is not available at
+# 15:00 stores nothing for that day rather than a wrong number. VRM's consumption forecast is kept too: the night plan
+# needs it to work out the solar surplus.
+- trigger:
+    - trigger: time
+      at: "15:00:00"
+  sensor:
+    - name: Zonprognose morgen VRM
+      unique_id: zonprognose_morgen_vrm
+      icon: mdi:solar-power-variant
+      unit_of_measurement: kWh
+      state_class: measurement
+      availability: "{{ states('sensor.victron_remote_monitoring_estimated_energy_production_tomorrow') | is_number }}"
+      state: "{{ states('sensor.victron_remote_monitoring_estimated_energy_production_tomorrow') | float | round(2) }}"
+      attributes:
+        voor: "{{ (now() + timedelta(days=1)).date() | string }}"
+    - name: Zonprognose morgen Forecast.Solar
+      unique_id: zonprognose_morgen_forecast_solar
+      icon: mdi:solar-power-variant
+      unit_of_measurement: kWh
+      state_class: measurement
+      availability: >-
+        {{ ['sensor.energy_production_tomorrow',
+            'sensor.solar_production_forecast_estimated_energy_production_tomorrow',
+            'sensor.solar_production_forecast_estimated_energy_production_tomorrow_2',
+            'sensor.solar_production_forecast_estimated_energy_production_tomorrow_3']
+           | map('states') | select('is_number') | list | count == 4 }}
+      # Dak OZO, Dak WNW, Garage ZZW and Garage NNO, in that order.
+      state: >-
+        {{ ['sensor.energy_production_tomorrow',
+            'sensor.solar_production_forecast_estimated_energy_production_tomorrow',
+            'sensor.solar_production_forecast_estimated_energy_production_tomorrow_2',
+            'sensor.solar_production_forecast_estimated_energy_production_tomorrow_3']
+           | map('states') | map('float') | sum | round(2) }}
+      attributes:
+        voor: "{{ (now() + timedelta(days=1)).date() | string }}"
+    - name: Zonprognose morgen Open-Meteo
+      unique_id: zonprognose_morgen_open_meteo
+      icon: mdi:solar-power-variant
+      unit_of_measurement: kWh
+      state_class: measurement
+      availability: "{{ states('sensor.open_meteo_energy_production_tomorrow') | is_number }}"
+      state: "{{ states('sensor.open_meteo_energy_production_tomorrow') | float | round(2) }}"
+      attributes:
+        voor: "{{ (now() + timedelta(days=1)).date() | string }}"
+    - name: Zonprognose morgen Solcast
+      unique_id: zonprognose_morgen_solcast
+      icon: mdi:solar-power-variant
+      unit_of_measurement: kWh
+      state_class: measurement
+      availability: "{{ states('sensor.solcast_pv_forecast_forecast_tomorrow') | is_number }}"
+      state: "{{ states('sensor.solcast_pv_forecast_forecast_tomorrow') | float | round(2) }}"
+      attributes:
+        voor: "{{ (now() + timedelta(days=1)).date() | string }}"
+        strings: 2-5 (Dak OZO + Garage ZZW)
+    - name: Verbruiksprognose morgen VRM
+      unique_id: verbruiksprognose_morgen_vrm
+      icon: mdi:home-lightning-bolt-outline
+      unit_of_measurement: kWh
+      state_class: measurement
+      availability: "{{ states('sensor.victron_remote_monitoring_estimated_energy_consumption_tomorrow') | is_number }}"
+      state: "{{ states('sensor.victron_remote_monitoring_estimated_energy_consumption_tomorrow') | float | round(2) }}"
+      attributes:
+        voor: "{{ (now() + timedelta(days=1)).date() | string }}"

@@ -263,8 +263,8 @@
   - sensor.huis_beeld_zon
   options:
     state: |-
-      {#- Current solar production for the house picture: GoodWe now, plus Victron from 3 Dec (both in W). -#}
-      {%- set w = (states('sensor.inverter_goodwe_power') | float(0)) + (states('sensor.zonnepanelen_victron_vermogen') | float(0)) -%}
+      {#- Current solar production for the house picture: the Victrons' PV power (W), shown in kW. -#}
+      {%- set w = states('sensor.zonnepanelen_victron_vermogen') | float(0) -%}
       {{ (w / 1000) | round(1) | string | replace('.', ',') }} kW
     device_class: null
     state_class: null
@@ -605,8 +605,8 @@
   - sensor.zonnepanelen_vermogen
   options:
     state: |-
-      {#- Total solar power in W: GoodWe now, plus Victron after 3 Dec. -#}
-      {{ ((states('sensor.inverter_goodwe_power') | float(0)) + (states('sensor.zonnepanelen_victron_vermogen') | float(0))) | round(0) }}
+      {#- Total solar power in W, from the Victrons (the GoodWe was removed on 16 Dec 2026). -#}
+      {{ states('sensor.zonnepanelen_victron_vermogen') | float(0) | round(0) }}
     device_class: power
     state_class: measurement
     unit_of_measurement: W
