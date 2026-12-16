@@ -8,6 +8,14 @@ input_number:
     mode: slider
     unit_of_measurement: kWh
     icon: mdi:home-lightning-bolt
+  lange_rit_drempel:
+    name: Lange rit drempel
+    min: 20.0
+    max: 300.0
+    step: 5.0
+    mode: slider
+    unit_of_measurement: km
+    icon: mdi:map-marker-distance
   sneeuw_max_temperatuur:
     name: Sneeuw max temperatuur
     min: -3.0

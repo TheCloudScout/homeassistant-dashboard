@@ -1096,9 +1096,10 @@ onkyo_volume_stap:
     continue_on_timeout: true
 ultraman_lange_rit_herstel:
   alias: Ultraman lange rit herstel
-  description: 'Zet de lange-ritknop van een dag terug naar zijn standaard: woensdag
-    aan, de andere dagen uit. Wordt om middernacht aangeroepen voor de dag die net
-    voorbij is.'
+  description: 'Zet de lange-ritknop van de dag die net voorbij is terug: uit. Zolang
+    de agenda nog in proef draait (input_boolean.lange_rit_agenda_proef aan) blijft
+    woensdag standaard aan, zoals voorheen. Wordt om middernacht aangeroepen voor
+    de dag die net voorbij is.'
   icon: mdi:map-marker-distance
   fields:
     weekdag:
@@ -1116,7 +1117,8 @@ ultraman_lange_rit_herstel:
         }}'
   - if:
     - condition: template
-      value_template: '{{ d == ''wo'' }}'
+      value_template: '{{ d == ''wo'' and not is_state(''input_boolean.lange_rit_agenda_proef'',
+        ''off'') }}'
     then:
     - action: input_boolean.turn_on
       target:
@@ -1126,3 +1128,183 @@ ultraman_lange_rit_herstel:
       target:
         entity_id: input_boolean.ultraman_lange_rit_{{ d }}
   mode: queued
+lange_rit_agenda_bijwerken:
+  alias: Lange rit agenda bijwerken
+  description: 'Leest de komende 7 dagen uit de iCloud-agenda''s (Koos, Partner, Gezin).
+    Per dag: de afspraken met een adres (geen hele-dag-afspraken) op volgorde als
+    route thuis, stops, thuis; elke etappe via Waze. Een dag is een lange rit als
+    het totaal boven input_number.lange_rit_drempel ligt. Zet de lange-ritknop alleen
+    om als het oordeel van de agenda verandert, zodat een knop die je zelf omzet blijft
+    staan. Zolang input_boolean.lange_rit_agenda_proef aan staat: alleen ''Proef:
+    zou'' in het logboek.'
+  icon: mdi:calendar-arrow-right
+  mode: queued
+  max: 2
+  sequence:
+  - variables:
+      vandaag: '{{ now().date() | string }}'
+      proef: '{{ not is_state(''input_boolean.lange_rit_agenda_proef'', ''off'') }}'
+      drempel: '{{ states(''input_number.lange_rit_drempel'') | float(80) }}'
+      max_km: 250
+      vorige: '{{ state_attr(''sensor.lange_rit_agenda'', ''dagen'') or {} }}'
+      cache_oud: '{{ state_attr(''sensor.lange_rit_agenda'', ''cache'') or {} }}'
+      toggles: '{%- set ns = namespace(p=[]) -%}{%- for wd in [''ma'', ''di'', ''wo'',
+        ''do'', ''vr'', ''za'', ''zo''] -%}{%- set ns.p = ns.p + [[wd, states(''input_boolean.ultraman_lange_rit_''
+        ~ wd)]] -%}{%- endfor -%}{{ dict(ns.p) }}'
+  - action: calendar.get_events
+    target:
+      entity_id:
+      - calendar.koos
+      - calendar.partner
+      - calendar.gezin
+    data:
+      start_date_time: '{{ vandaag }} 00:00:00'
+      end_date_time: '{{ (as_datetime(vandaag ~ ''T12:00:00'') + timedelta(days=7)).date()
+        }} 00:00:00'
+    response_variable: agenda
+  - variables:
+      ritten: "{%- set wdn = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'] -%}\n{%- set
+        start = as_datetime(vandaag ~ 'T12:00:00') -%}\n{%- set ns = namespace(datums=[],
+        items=[]) -%}\n{%- for i in range(7) -%}\n  {%- set dt = start + timedelta(days=i)
+        -%}\n  {%- set ns.datums = ns.datums + [[dt.date() | string, wdn[dt.weekday()]]]
+        -%}\n{%- endfor -%}\n{%- set geldig = ns.datums | map(attribute='0') | list
+        -%}\n{%- for cal, v in agenda.items() -%}\n  {%- for e in v.events -%}\n    {%-
+        set s = e.start | string -%}\n    {%- set adres = (e.location | default('',
+        true) | string).replace('\\n', ', ') | regex_replace('\\\\s+', ' ') | regex_replace('(,
+        )+', ', ') | trim(' ,') -%}\n    {%- if 'T' in s and adres and s[:10] in geldig
+        -%}\n      {%- set ns.items = ns.items + [[s, e.summary | default('', true)
+        | string, adres, cal.split('.')[-1]]] -%}\n    {%- endif -%}\n  {%- endfor
+        -%}\n{%- endfor -%}\n{%- set items = ns.items | sort(attribute='0') -%}\n{%-
+        set out = namespace(dagen=[], benen=[]) -%}\n{%- for d in ns.datums -%}\n
+        \ {%- set r = namespace(ritten=[], route=['thuis']) -%}\n  {%- for it in items
+        if it[0][:10] == d[0] -%}\n    {%- set r.ritten = r.ritten + [{'tijd': it[0][11:16],
+        'titel': it[1], 'adres': it[2], 'agenda': it[3]}] -%}\n    {%- if it[2] !=
+        r.route[-1] -%}{%- set r.route = r.route + [it[2]] -%}{%- endif -%}\n  {%-
+        endfor -%}\n  {%- set route = r.route + ['thuis'] if r.route | count > 1 else
+        [] -%}\n  {%- for i in range([route | count - 1, 0] | max) -%}\n    {%- set
+        been = [route[i], route[i + 1]] -%}\n    {%- if been not in out.benen -%}{%-
+        set out.benen = out.benen + [been] -%}{%- endif -%}\n  {%- endfor -%}\n  {%-
+        for stop in route[1:-1] if ['thuis', stop] not in out.benen -%}\n    {%- set
+        out.benen = out.benen + [['thuis', stop]] -%}\n  {%- endfor -%}\n  {%- set
+        out.dagen = out.dagen + [[d[0], {'wd': d[1], 'ritten': r.ritten, 'route':
+        route}]] -%}\n{%- endfor -%}\n{{ {'dagen': dict(out.dagen), 'benen': out.benen}
+        }}"
+  - variables:
+      benen: '{{ ritten.benen }}'
+      cache_oud: '{{ cache_oud }}'
+  - variables:
+      nodig: "{%- set ns = namespace(n=[]) -%}\n{%- for b in benen -%}\n  {%- if cache_oud.get(b[0]
+        ~ ' || ' ~ b[1]) is not number -%}{%- set ns.n = ns.n + [b] -%}{%- endif -%}\n{%-
+        endfor -%}\n{{ ns.n }}"
+      nieuw: []
+  - repeat:
+      for_each: '{{ nodig[:30] }}'
+      sequence:
+      - variables:
+          wz: {}
+      - action: waze_travel_time.get_travel_times
+        continue_on_error: true
+        data:
+          origin: '{{ ''zone.home'' if repeat.item[0] == ''thuis'' else repeat.item[0]
+            }}'
+          destination: '{{ ''zone.home'' if repeat.item[1] == ''thuis'' else repeat.item[1]
+            }}'
+          region: eu
+          units: metric
+          vehicle_type: car
+          realtime: false
+        response_variable: wz
+      - variables:
+          nieuw: '{{ nieuw + [[repeat.item[0] ~ '' || '' ~ repeat.item[1], ((wz.routes
+            | sort(attribute=''duration'') | first).distance | round(1)) if wz.routes
+            is defined and wz.routes | count > 0 else none]] }}'
+  - variables:
+      cache: "{%- set ns = namespace(p=[]) -%}\n{%- set vers = dict(nieuw | selectattr('1',
+        'number') | list) -%}\n{%- for b in benen -%}\n  {%- set key = b[0] ~ ' ||
+        ' ~ b[1] -%}\n  {%- if vers.get(key) is number -%}{%- set ns.p = ns.p + [[key,
+        vers[key]]] -%}\n  {%- elif cache_oud.get(key) is number -%}{%- set ns.p =
+        ns.p + [[key, cache_oud[key]]] -%}\n  {%- endif -%}\n{%- endfor -%}\n{{ dict(ns.p)
+        }}"
+  - variables:
+      uitkomst: "{%- set naam = {'ma': 'maandag', 'di': 'dinsdag', 'wo': 'woensdag',
+        'do': 'donderdag', 'vr': 'vrijdag', 'za': 'zaterdag', 'zo': 'zondag'} -%}\n{%-
+        set maand = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep',
+        'okt', 'nov', 'dec'] -%}\n{%- set maand_vol = ['januari', 'februari', 'maart',
+        'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november',
+        'december'] -%}\n{%- set dichtbij_km = 5 -%}\n{%- set o = namespace(dagen=[],
+        acties=[], logs=[], aantal=0, onbekend=0) -%}\n{%- for d, x in ritten.dagen.items()
+        | sort -%}\n  {%- set k = namespace(km=0, onbekend=0, verdacht=false) -%}\n
+        \ {%- for i in range([x.route | count - 1, 0] | max) -%}\n    {%- set v =
+        cache.get(x.route[i] ~ ' || ' ~ x.route[i + 1]) -%}\n    {%- if v is number
+        -%}\n      {%- set k.km = k.km + v -%}\n      {%- if v > max_km -%}{%- set
+        k.verdacht = true -%}{%- endif -%}\n    {%- else -%}\n      {%- set k.onbekend
+        = k.onbekend + 1 -%}\n    {%- endif -%}\n  {%- endfor -%}\n  {%- set km =
+        k.km | round(0) | int -%}\n  {%- set lang = k.km >= drempel -%}\n  {%- set
+        titels = x.ritten | map(attribute='titel') | unique | list -%}\n  {%- set
+        reden = (titels | join(', ') ~ ', ' ~ km ~ ' km') if titels else 'geen ritten
+        met adres' -%}\n  {%- set reden = reden ~ (', ' ~ k.onbekend ~ (' adres' if
+        k.onbekend == 1 else ' adressen') ~ ' niet gevonden' if k.onbekend else '')
+        ~ (', afstand controleren' if k.verdacht else '') -%}\n  {%- set dt = as_datetime(d
+        ~ 'T12:00:00') -%}\n  {%- set label = x.wd | capitalize ~ ' ' ~ dt.day ~ '
+        ' ~ maand[dt.month - 1] -%}\n  {%- set dagtekst = naam[x.wd] ~ ' ' ~ dt.day
+        ~ ' ' ~ maand_vol[dt.month - 1] -%}\n  {%- set p = namespace(l=[]) -%}\n  {%-
+        for stop in x.route[1:-1] | unique -%}\n    {%- set van_huis = cache.get('thuis
+        || ' ~ stop) -%}\n    {%- if van_huis is not number or van_huis >= dichtbij_km
+        -%}\n      {%- set pc = stop | regex_findall('\\\\b\\\\d{4} ?[A-Z]{2}\\\\s+([^,]+)')
+        -%}\n      {%- set delen = stop.split(', ') -%}\n      {%- set plaats = (pc[0]
+        if pc else delen[-2] if delen | count >= 3 else delen[0]) | regex_replace('
+        (NL|Nederland|Netherlands)$', '') | trim -%}\n      {%- if plaats and plaats
+        not in p.l -%}{%- set p.l = p.l + [plaats] -%}{%- endif -%}\n    {%- endif
+        -%}\n  {%- endfor -%}\n  {%- set prev = vorige.get(d) or {} -%}\n  {%- set
+        staat = toggles.get(x.wd) == 'on' -%}\n  {%- if proef -%}\n    {%- set toegepast
+        = none -%}\n    {%- if prev.get('lang') != lang and lang != staat -%}\n      {%-
+        set o.logs = o.logs + ['Proef: zou lange rit ' ~ naam[x.wd] ~ ' ' ~ dt.day
+        ~ ' ' ~ maand[dt.month - 1] ~ (' aanzetten' if lang else ' uitzetten') ~ '
+        (' ~ reden ~ ')'] -%}\n    {%- endif -%}\n  {%- elif prev.get('toegepast')
+        is none or prev.get('toegepast') != lang -%}\n    {%- set toegepast = lang
+        -%}\n    {%- set o.acties = o.acties + [[x.wd, lang, 'Lange rit ' ~ naam[x.wd]
+        ~ ' ' ~ dt.day ~ ' ' ~ maand[dt.month - 1] ~ (' aan' if lang else ' uit')
+        ~ ' (' ~ reden ~ ')', lang != staat]] -%}\n  {%- else -%}\n    {%- set toegepast
+        = prev.get('toegepast') -%}\n  {%- endif -%}\n  {%- set o.aantal = o.aantal
+        + (1 if lang else 0) -%}\n  {%- set o.onbekend = o.onbekend + k.onbekend -%}\n
+        \ {%- set o.dagen = o.dagen + [[d, {'wd': x.wd, 'label': label, 'dag': dagtekst,
+        'plaatsen': p.l, 'km': km, 'lang': lang, 'onbekend': k.onbekend, 'verdacht':
+        k.verdacht, 'toegepast': toegepast, 'reden': reden, 'ritten': x.ritten}]]
+        -%}\n{%- endfor -%}\n{{ {'dagen': dict(o.dagen), 'acties': o.acties, 'logs':
+        o.logs, 'aantal': o.aantal, 'onbekend': o.onbekend} }}"
+  - if:
+    - condition: template
+      value_template: '{{ not proef }}'
+    then:
+    - repeat:
+        for_each: '{{ uitkomst.acties }}'
+        sequence:
+        - action: input_boolean.turn_{{ 'on' if repeat.item[1] else 'off' }}
+          target:
+            entity_id: input_boolean.ultraman_lange_rit_{{ repeat.item[0] }}
+        - if:
+          - condition: template
+            value_template: '{{ repeat.item[3] }}'
+          then:
+          - action: logbook.log
+            data:
+              name: Lange rit agenda
+              message: '{{ repeat.item[2] }}'
+              entity_id: input_boolean.ultraman_lange_rit_{{ repeat.item[0] }}
+  - event: lange_rit_agenda_bijgewerkt
+    event_data:
+      dagen: '{{ uitkomst.dagen }}'
+      cache: '{{ cache }}'
+      aantal: '{{ uitkomst.aantal }}'
+      onbekend: '{{ uitkomst.onbekend }}'
+      opgevraagd: '{{ nieuw | count }}'
+      proef: '{{ proef }}'
+      bijgewerkt: '{{ now().isoformat() }}'
+  - repeat:
+      for_each: '{{ uitkomst.logs }}'
+      sequence:
+      - action: logbook.log
+        data:
+          name: Lange rit agenda
+          message: '{{ repeat.item }}'
+          entity_id: sensor.lange_rit_agenda

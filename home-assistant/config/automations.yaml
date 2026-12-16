@@ -1918,6 +1918,40 @@
       message: '{{ ''Proef uit: gesimuleerde zonnelading vergeten'' if trigger.id
         == ''uit'' else ''Proef aan: echte zonnelading gestopt'' }}'
   mode: queued
+- id: lange_rit_agenda
+  alias: 'Lange rit: agenda bijwerken'
+  description: 'Werkt de lange-ritknoppen bij vanuit de iCloud-agenda (script.lange_rit_agenda_bijwerken):
+    elk uur op :05, net na middernacht (na het terugzetten van de knop van gisteren),
+    na een herstart en als de drempel of de proef verandert. Tik op Agenda in het
+    Auto-scherm om direct te verversen.'
+  triggers:
+  - trigger: time_pattern
+    minutes: 5
+  - trigger: time
+    at: 00:00:30
+  - trigger: homeassistant
+    event: start
+    id: start
+  - trigger: state
+    entity_id: input_number.lange_rit_drempel
+    for:
+      seconds: 10
+  - trigger: state
+    entity_id: input_boolean.lange_rit_agenda_proef
+    to:
+    - 'on'
+    - 'off'
+  conditions: []
+  actions:
+  - if:
+    - condition: trigger
+      id: start
+    then:
+    - delay:
+        minutes: 2
+  - action: script.lange_rit_agenda_bijwerken
+  mode: queued
+  max: 3
 - id: wandpaneel_start_ha
   alias: 'Wandpaneel: Home Assistant openen na herstart'
   description: 'Na een herstart staat het wandpaneel op het Shelly-scherm en is de

@@ -4676,6 +4676,20 @@ views:
         card_mod:
           style: '.content.vertical { padding: 6px 2px !important; gap: 2px !important; } ha-tile-icon { --tile-icon-size: 28px; --mdc-icon-size: 18px; } ha-tile-info { --tile-info-primary-font-size: 12.5px; --tile-info-secondary-font-size: 10.5px; --tile-info-primary-line-height: 15px; --tile-info-secondary-line-height: 13px; }'
     - type: custom:mushroom-template-card
+      entity: sensor.lange_rit_agenda
+      primary: Agenda
+      secondary: '{% set d = state_attr(''sensor.lange_rit_agenda'', ''dagen'') %}{% set proef = not is_state(''input_boolean.lange_rit_agenda_proef'', ''off'') %}{% if not d %}Nog niet bijgewerkt, tik om te verversen{% else %}{% set ns = namespace(p=[], o=0) %}{% for k, v in d.items() | sort %}{% if v.lang %}{% set ns.p = ns.p + [v.dag ~ '' ('' ~ ((v.plaatsen | join('', '') ~ '', '') if v.plaatsen else '''') ~ v.km ~ ''km'' ~ ('', controleren'' if v.verdacht else '''') ~ '')''] %}{% endif %}{% set ns.o = ns.o + v.onbekend %}{% endfor %}{% set t = ((''lange ritten op '' if ns.p | count > 1 else ''lange rit op '') ~ ns.p | join('', '')) if ns.p else ''geen lange ritten de komende 7 dagen'' %}{% set t = t ~ ('', '' ~ ns.o ~ ('' adres'' if ns.o == 1 else '' adressen'') ~ '' niet gevonden'' if ns.o else '''') %}{{ (''Proef: '' ~ t) if proef else (t[0] | upper ~ t[1:]) }}{% endif %}'
+      icon: mdi:calendar-arrow-right
+      color: '{% set o = state_attr(''sensor.lange_rit_agenda'', ''onbekend'') | int(0) %}{{ ''orange'' if o > 0 else ''blue'' if states(''sensor.lange_rit_agenda'') | int(0) > 0 else ''disabled'' }}'
+      multiline_secondary: true
+      tap_action:
+        action: perform-action
+        perform_action: script.lange_rit_agenda_bijwerken
+      hold_action:
+        action: more-info
+      grid_options:
+        columns: full
+    - type: custom:mushroom-template-card
       entity: binary_sensor.ultraman_status
       primary: Ultraman
       secondary: '{% set on = states(''binary_sensor.ultraman_status'') %}{% set h = states(''binary_sensor.ultraman_located_at_home'') %}{% set lk = states(''lock.ultraman_lock'') %}{{ ''Online'' if on == ''on'' else ''Slaapt'' if on == ''off'' else ''Status onbekend'' }}{{ '', thuis'' if h == ''on'' else '', niet thuis'' if h == ''off'' else '''' }}{{ '', op slot'' if lk == ''locked'' else '', niet op slot'' if lk == ''unlocked'' else '''' }}'
