@@ -138,6 +138,11 @@ The panel is mounted in portrait with its four buttons below the screen. Home As
 - **Brightness** is set over the display's JSON-RPC API with a rest command ([wandpaneel.yaml](home-assistant/config/rest_commands/wandpaneel.yaml)): 100% in daylight, 70% once the sun is 4 degrees below the horizon.
 - **Kiosk mode** hides the header and sidebar for the Wandpaneel user. The lock chip pauses it, and it switches back on after 15 minutes.
 - **Card options just for the panel:** `idle_return` jumps back to the Thuis view after 30 seconds without a touch, and `calm_updates` slows down the live readings so the panel isn't redrawing all day.
+- **Starting Home Assistant again after a restart:** when the display's own app restarts, it comes back on the Shelly screen and leaves the Home Assistant app closed. And a new version of the card needs exactly that restart. The display's RPC API has a `Ui.Tap` call (I found it on firmware 2.8.6), so [tools/panel_start_ha.py](tools/panel_start_ha.py) restarts the panel, taps the apps icon and then the Home Assistant tile, and checks the free memory to see if the app really came up. That saves a walk to the wall after every card update 😎 The tap positions are for my layout (800 x 1280, Home Assistant as the first app), so try `--dry-run` first:
+
+  ```sh
+  PANEL_HOST=<WALL_PANEL_IP> python3 tools/panel_start_ha.py --restart
+  ```
 
 All of these are in [automations.yaml](home-assistant/config/automations.yaml) and [scripts.yaml](home-assistant/config/scripts.yaml). Search for 'wandpaneel'.
 
@@ -262,7 +267,7 @@ A theme is a complete second set of views, moves and overlays in a subfolder wit
 
 ### 5. Deploy
 
-Copy the output into `/config/www/house/world/` (the Samba or SSH add-on works fine), bump the resource version, and restart the wall panel's browser.
+Copy the output into `/config/www/house/world/` (the Samba or SSH add-on works fine), bump the resource version, and restart the wall panel's browser (`tools/panel_start_ha.py --restart` does that last part, see [the Shelly section](#the-shelly-wall-display-xl)).
 
 ## Media and backup
 

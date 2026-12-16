@@ -60,8 +60,8 @@ Buttons anywhere on the dashboard can select an area with `tap_action: {action: 
 | --- | --- |
 | `pin` | `true` keeps the card's section pinned at the top while the page below scrolls. Only when at least 400 px stay free, so a phone just scrolls normally. |
 | `overlay` | Any card config placed on top of the picture, for example a Mushroom chips card with status chips. |
-| `weather` | `{entity, views, popup, icons}`: the current weather as a small picture in a corner. A tap opens a pop-up. `icons` points to a folder of Meteocons. |
-| `popups` | Named pop-ups with `title`, `icon`, `cards` and `close_after` (seconds). With `alert: true` and `open_when:` conditions it becomes an alarm that opens on every screen, with a `snooze` after closing it by hand. |
+| `weather` | `{entity, views, popup, icons, sun, animate, fps}`: the current weather as a small picture in a corner. A tap opens a pop-up. `icons` points to a folder of Meteocons. `sun: true` puts the next sunrise or sunset under it. `animate: true` lets the picture move; add `fps` (1 to 30) to move it in steps, which draws fewer frames. |
+| `popups` | Named pop-ups with `title`, `icon`, `cards` and `close_after` (seconds). `sun: true` shows the next sunrise and sunset under the title. With `alert: true` and `open_when:` conditions it becomes an alarm that opens on every screen, with a `snooze` after closing it by hand. While a pop-up is open, the house behind it stands still. |
 | `page_after_move` | `{users: [...]}`: the page below switches once the camera has arrived, not when the movie starts. |
 
 ## Wall panel performance
@@ -73,6 +73,19 @@ A Shelly Wall Display isn't a fast computer. These options keep it responsive.
 | `pause_hidden` | Stops sending state updates to sections that are hidden. Charts in a hidden section keep their last drawing. |
 | `warm_hidden` | While nobody touches the screen, it draws the hidden sections with charts in the background, one at a time. `true` or `{after, every}` in seconds (10 or more). |
 | `calm_updates` | `{every: 1, live: 5, users: [...]}` (needs `pause_hidden`). While the screen is left alone, the view gets new states once every `every` seconds instead of several times a second. A tap makes it live again for `live` seconds. |
+
+Two more options are for finding out where the time goes. Both write to the Home Assistant log (logger `huis_camera.timing`), so switch them off again when you're done.
+
+| Option | What it does |
+| --- | --- |
+| `timing_log` | After every area switch, one warning line: when each step happened on that device (tap, movie, page), how long the page was blocked, and the frame rate it reaches on the new page. The line is written 15 seconds after the last tap. |
+| `popup_test` | `true` or `{users: [...]}`. Opening a pop-up starts a run of about 50 seconds: the pop-up as it is and with one thing left out at a time, then the same for the page. It logs the frame rate of every step in one line. The screen changes while it runs. |
+
+What they taught me, measured on the panel itself in December 2026:
+
+- **A desktop browser with a slowed-down CPU is no stand-in for the panel.** It predicted 42 to 56 frames per second for the weather pop-up. The panel did 5. The cost is in drawing, not in JavaScript.
+- **CSS `filter` and `backdrop-filter` on or over anything that moves are what hurts.** A thin `drop-shadow` on 14 moving weather icons cost about 120 ms per frame. A 3 px blur behind the seven bubbles on the house took more than half of every frame, on every view. The card uses neither any more (the icon shadow is only there on a light theme), which took the main view from 21 to 41 frames per second and the pop-up from 5 to 30 or more once it's open (its first seconds are still choppy).
+- **A moving weather icon is cheap** (about 4 ms per frame) and doesn't make taps wait. It only looked choppy because every frame was expensive.
 
 ## The other cards in the same file
 
