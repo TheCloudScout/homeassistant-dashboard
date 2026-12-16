@@ -34,6 +34,7 @@ Buttons anywhere on the dashboard can select an area with `tap_action: {action: 
 | `car` | On/off entity. Off leaves the driveway empty. |
 | `plugged` | The charging cable. Stays visible after charging finishes, as long as the car is plugged in at home. |
 | `bin` | `stored`, `blue`, `orange` or `green`, or the Dutch Geen, Blauw, Oranje or Groen. |
+| `mower` | A lawn mower entity, or `{entity, every}`. While it's `mowing` (or `on` for a test toggle), Tuin shows one of five [Blender stills](../art/world/render_mower.py). The winter theme hides the mower. `every` is the time between poses in seconds (default 3), `visit` for one new pose each time you open Tuin, or a dropdown whose options say it (`1 seconde`, `6 seconden`, `Per bezoek`), so you can try them out from the dashboard. Preview with `index.html?view=back-yard&lighting=day&mower=on&mower_every=visit`. |
 | `flag` | On/off entity or a calendar. |
 | `tricolour` | On/off entity for the red, white and blue pear tree lights. |
 | `shades` | `{links, rechts, cube}`, each a cover (0 closed, 100 open, anything in between is 'part'). Use `{entity: cover.x, invert: true}` for a cover that reports the other way round. For testing, a dropdown with Open, Iets dicht or Dicht (Iets open for the Cube) works too. |
@@ -47,6 +48,7 @@ Buttons anywhere on the dashboard can select an area with `tap_action: {action: 
 - `action: cover` gives a cover its own control.
 - `action: info` makes a reading bubble: the entity state as text, power in W or kW (`1,2 kW`), a percentage rounded. Add an optional `label` in front, `placeholder:` text such as `-- kW` while the sensor doesn't exist yet, and an optional `detail_entity` for a second line. It isn't tappable unless it has a `tap_action`.
 - `humidity_entity:` shows a zone's soil moisture next to a watering valve.
+- `action: mower` is a bubble for a `lawn_mower`. It reads like an info bubble (`label_line`, `state_text`, `placeholder`, `active_when`), and a tap sends the mower back to its station while it's out, or starts it when it's parked. Both ask first.
 - Any hotspot can take a `tap_action:`, which HA runs the way it runs a tile's (so `confirmation:` asks first).
 - `active_when: {entity, state}` highlights it (state may be a list). `show_when: {entity, state}` hides it otherwise.
 

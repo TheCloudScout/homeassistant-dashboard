@@ -31,6 +31,16 @@ input_select:
     - Oranje
     - Blauw
     initial: Geen
+  huis_dev_maaier_wissel:
+    name: Huis DEV maaier wissel
+    icon: mdi:timer-sync-outline
+    options:
+    - 1 seconde
+    - 3 seconden
+    - 6 seconden
+    - 10 seconden
+    - Per bezoek
+    initial: 3 seconden
   huis_dev_screen_links:
     name: Huis DEV screen links
     icon: mdi:blinds

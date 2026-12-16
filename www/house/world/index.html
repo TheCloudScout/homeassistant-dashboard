@@ -19,6 +19,8 @@
     .embedded main { width: 100% }
     .embedded.bare .stage img, .embedded.bare .stage video { object-fit: cover }
     .still-frame { position: absolute; inset: 0 }
+    #mower { z-index: 1; pointer-events: none }
+    #mower.evening { filter: brightness(.58) }
     nav, #shades, #scene-states { flex: none }
     #scene-states { background: #15191e; padding: 5px 9px; font-size: .9rem }
     #scene-states summary { cursor: pointer }
@@ -67,11 +69,12 @@
   </script>
   <script defer src="moves.js?v=10"></script>
   <script defer src="states.js?v=12"></script>
-  <script defer src="player.js?v=21"></script>
+  <script defer src="player.js?v=25"></script>
 </head>
 <body>
 <main>
   <div class="stage" aria-label="House camera view">
+    <img id="mower" hidden alt="">
     <button type="button" id="light" class="daynight" aria-label="Evening lighting" aria-pressed="false">
       <span class="knob" aria-hidden="true">
         <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.4"/><path d="M12 1.8v2.8M12 19.4v2.8M1.8 12h2.8M19.4 12h2.8M4.8 4.8l2 2M17.2 17.2l2 2M4.8 19.2l2-2M17.2 6.8l2-2"/></svg>
@@ -102,6 +105,8 @@
       <label><input type="checkbox" name="flag"> Dutch flag</label>
       <label><input type="checkbox" name="tricolour"> Red, white and blue pear lights</label>
       <label><input type="checkbox" name="garage"> Garage roof cutaway in Energy</label>
+      <label><input type="checkbox" name="mower"> Mowing in the back yard</label>
+      <label>Mower pose <select name="mower_every"><option value="1">Every second</option><option value="3">Every 3 seconds</option><option value="6">Every 6 seconds</option><option value="10">Every 10 seconds</option><option value="visit">Once per visit</option></select></label>
     </div>
   </details>
   <p id="connection" hidden></p>

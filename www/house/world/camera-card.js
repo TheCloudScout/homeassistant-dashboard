@@ -2,10 +2,12 @@
 const VIEWPOINTS = ['main-overview', 'car', 'energy', 'back-yard', 'side-yard', 'sun-shades'];
 // Home Assistant serves /local with a 31-day browser cache. Raise this together with the
 // player.js version in index.html and the resource URL whenever the player changes.
-const PLAYER_VERSION = '21';
+const PLAYER_VERSION = '25';
 const ACTIVITY = ['pointerdown', 'keydown', 'wheel', 'input'];
 const SVG = 'http://www.w3.org/2000/svg';
 const ENTITY_ID = /^[a-z_]+\.[a-z0-9_]+$/;
+// States where the mower control offers to send it back to the dock.
+const MOWER_OUT = ['mowing', 'returning', 'on'];
 // Write only what changed: even an equal text or flag makes the browser lay the card out again.
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 const setHidden = (el, hidden) => { if (el.hidden !== Boolean(hidden)) el.hidden = Boolean(hidden); };
@@ -340,11 +342,19 @@ class HouseCameraCard extends HTMLElement {
       throw new Error('lighting must be auto, day or evening.');
     }
     this.sceneEntities = {};
-    for (const key of ['car','plugged','bin','flag','tricolour','garage']) {
+    for (const key of ['car','plugged','bin','flag','tricolour','garage','mower']) {
       if (config[key] === undefined) continue;
-      if (!/^[a-z_]+\.[a-z0-9_]+$/.test(config[key])) throw new Error('Expected an entity ID for ' + key + '.');
-      this.sceneEntities[key] = config[key];
+      const entity = key === 'mower' && typeof config.mower === 'object' ? config.mower?.entity : config[key];
+      if (!/^[a-z_]+\.[a-z0-9_]+$/.test(entity)) throw new Error('Expected an entity ID for ' + key + '.');
+      this.sceneEntities[key] = entity;
     }
+    // mower.every: seconds between poses, 'visit' for a new pose per visit to the garden,
+    // or an entity (a test dropdown) whose state holds one of those (6 seconden, Per bezoek).
+    const every = typeof config.mower === 'object' ? config.mower?.every : undefined;
+    if (every !== undefined && every !== 'visit' && !(typeof every === 'number' && every >= 1 && every <= 3600) && !ENTITY_ID.test(String(every))) {
+      throw new Error('mower.every must be a number of seconds (1 to 3600), visit, or an entity ID.');
+    }
+    this.mowerEvery = every ?? 3;
     // A theme (winter, ...) from a dropdown whose option names it, or from on/off entities per theme.
     let theme;
     if (typeof config.theme === 'string') {
@@ -449,7 +459,8 @@ class HouseCameraCard extends HTMLElement {
       if (!VIEWPOINTS.includes(spot?.view)) throw new Error('Unknown viewpoint for a hotspot: ' + spot?.view);
       if (!/^[a-z_]+\.[a-z0-9_]+$/.test(spot.entity)) throw new Error('Expected an entity ID for a hotspot.');
       if (typeof spot.x !== 'number' || typeof spot.y !== 'number') throw new Error('A hotspot needs x and y in percent.');
-      if (spot.action !== undefined && !['toggle', 'cover', 'info'].includes(spot.action)) throw new Error('hotspot action must be toggle, cover or info.');
+      if (spot.action !== undefined && !['toggle', 'cover', 'info', 'mower'].includes(spot.action)) throw new Error('hotspot action must be toggle, cover, info or mower.');
+      if (spot.action === 'mower' && !spot.entity.startsWith('lawn_mower.')) throw new Error('action: mower needs a lawn_mower entity.');
       if (spot.detail_entity !== undefined && !/^[a-z_]+\.[a-z0-9_]+$/.test(spot.detail_entity)) throw new Error('detail_entity must be an entity ID.');
       if (spot.show_when !== undefined && (typeof spot.show_when !== 'object' || !/^[a-z_]+\.[a-z0-9_]+$/.test(spot.show_when?.entity ?? ''))) {
         throw new Error('show_when needs an entity and a state.');
@@ -600,6 +611,7 @@ class HouseCameraCard extends HTMLElement {
     add(config.entity);
     Object.values(userEntities).forEach(add);
     Object.values(this.sceneEntities).forEach(add);
+    if (typeof this.mowerEvery === 'string' && this.mowerEvery !== 'visit') add(this.mowerEvery);
     if (typeof theme === 'string') add(theme); else if (theme) Object.values(theme).forEach(add);
     if (decorations) Object.values(decorations).forEach(add);
     Object.values(shades).forEach(entry => add(entry.entity));
@@ -2005,7 +2017,8 @@ class HouseCameraCard extends HTMLElement {
       if (button.style.top !== top) button.style.top = top;
       const entity = this.states?.[config.entity];
       const now = entity?.state;
-      if (config.action === 'info') {
+      // A mower bubble reads like an info bubble (state_text, label_line), but a tap starts or docks it.
+      if (config.action === 'info' || config.action === 'mower') {
         const known = v => v !== undefined && v !== '' && v !== '-' && v !== 'unknown' && v !== 'unavailable';
         const allowed = this.showWhen(config);
         // state_text: the bubble's own words for a state (on: actief), else the reading.
@@ -2173,6 +2186,7 @@ class HouseCameraCard extends HTMLElement {
       return;
     }
     if (!this.hass_ || config.action === 'info') return;
+    if (config.action === 'mower') return this.tapMower(config);
     const [domain] = config.entity.split('.');
     const call = (service, target = domain) => Promise.resolve(this.hass_.callService(target, service, {entity_id: config.entity})).catch(() => {});
     if (config.action !== 'cover') return call('toggle');
@@ -2186,6 +2200,20 @@ class HouseCameraCard extends HTMLElement {
     else direction = this.lastDirection[config.entity] === 'open' ? 'close' : 'open';
     this.lastDirection[config.entity] = direction;
     return call(direction === 'open' ? 'open_cover' : 'close_cover', 'cover');
+  }
+
+  // On the lawn: back to the station until its next scheduled session. Parked: start, after Home Assistant's own
+  // confirmation dialog, so a brush against the wall panel doesn't send it out. Offline: nothing to do.
+  tapMower(config) {
+    const now = this.states?.[config.entity]?.state;
+    if (!now || now === 'unavailable' || now === 'unknown') return;
+    const out = MOWER_OUT.includes(now);
+    const name = config.label || this.states[config.entity].attributes?.friendly_name || 'De maaier';
+    const tap_action = {action: 'perform-action', perform_action: out ? 'lawn_mower.dock' : 'lawn_mower.start_mowing',
+                        target: {entity_id: config.entity},
+                        confirmation: {text: out ? name + ' terug naar het laadstation?' : name + ' laten maaien?'}};
+    this.dispatchEvent(new CustomEvent('hass-action', {bubbles: true, composed: true,
+      detail: {config: {entity: config.entity, tap_action}, action: 'tap'}}));
   }
 
   // Keep the section with the house and the buttons in place while the page below scrolls, but only
@@ -2251,7 +2279,14 @@ class HouseCameraCard extends HTMLElement {
     const desired = {view, lighting};
     for (const [key, entity] of Object.entries(this.sceneEntities)) {
       const state = this.states?.[entity]?.state;
-      if (key === 'bin') {
+      if (key === 'mower') {
+        // Pages without a viewpoint can leave the garden on screen after leaving Tuin.
+        const garden = !this.entity || this.viewFor(this.states?.[this.entityFor()]?.state) === 'back-yard';
+        const mowing = state === 'mowing' || (state === 'on' && !entity.startsWith('lawn_mower.'));
+        desired.mower = garden && mowing ? 'on' : 'off';
+        const every = this.mowerEveryValue();
+        if (every) desired.mower_every = every;
+      } else if (key === 'bin') {
         // English values, or the Dutch options of the test dropdown.
         const bin = {geen: 'stored', groen: 'green', oranje: 'orange', blauw: 'blue'}[String(state).toLowerCase()] ?? state;
         if (['stored','green','orange','blue'].includes(bin)) desired.bin = bin;
@@ -2267,6 +2302,17 @@ class HouseCameraCard extends HTMLElement {
     const decorations = this.decorationState();
     if (decorations) desired.decorations = decorations;
     return desired;
+  }
+
+  // '3' (seconds) or 'visit' for the player. From a dropdown: the first number in its option, or Per bezoek.
+  mowerEveryValue() {
+    let every = this.mowerEvery;
+    if (typeof every === 'string' && every !== 'visit') {
+      const state = String(this.states?.[every]?.state ?? '').toLowerCase();
+      const seconds = Number(state.match(/\d+/)?.[0]);
+      every = /bezoek|visit/.test(state) ? 'visit' : seconds >= 1 && seconds <= 3600 ? seconds : undefined;
+    }
+    return every === undefined ? undefined : String(every);
   }
 
   // The decorations that are on, as a sorted list ('none' when all are off); unknown keeps the picture.

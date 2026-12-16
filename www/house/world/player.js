@@ -90,11 +90,67 @@ function loadOverlays() {
 }
 const allowedStates = {
   car: ['home','away'], plugged: ['off','on'], bin: ['stored','blue','orange','green'],
-  flag: ['off','on'], tricolour: ['off','on'], garage: ['open','closed']
+  flag: ['off','on'], tricolour: ['off','on'], garage: ['open','closed'], mower: ['off','on']
 };
 const sceneStates = Object.fromEntries(Object.entries(allowedStates).map(([key, allowed]) =>
   [key, allowed.includes(query.get(key)) ? query.get(key) : allowed[0]]));
 const stateControls = [...document.querySelectorAll('#scene-states [name]')];
+
+// Swap just the transparent layer. The garden still and its other layers stay mounted.
+// mower_every: seconds between poses, or 'visit' for one new pose each time the mower shows up.
+const mowerPoses = 5;
+const validEvery = value => value === 'visit' || (/^\d+$/.test(value ?? '') && value >= 1 && value <= 3600);
+let mowerEvery = validEvery(query.get('mower_every')) ? query.get('mower_every') : '3';
+const mower = document.querySelector('#mower');
+const mowerPictures = [];
+// Kept across visits, so the next visit (or the next tick) never repeats the pose you saw last.
+let mowerPose = Math.floor(Math.random() * mowerPoses);
+let mowerTimer, mowerOn = false, mowerTiming;
+function mowerPicture(pose) {
+  if (!mowerPictures[pose]) {
+    const picture = new Image();
+    picture.src = 'overlays/mower/back-yard/' + (pose + 1) + '.png' + overlayVersion;
+    // A failed load is forgotten, so the next turn of that pose tries again.
+    mowerPictures[pose] = picture.decode().then(() => picture.src, () => { mowerPictures[pose] = undefined; return null; });
+  }
+  return mowerPictures[pose];
+}
+function nextMowerPose() {
+  mowerPose = (mowerPose + 1) % mowerPoses;
+  const pose = mowerPose;
+  // Swap only once the picture is decoded, so the lawn never flashes empty in between.
+  mowerPicture(pose).then(src => {
+    if (src && mowerOn && pose === mowerPose) {
+      mower.src = src;
+      mower.hidden = false;
+    }
+  });
+}
+function syncMower() {
+  const winter = theme === 'winter' || shown?.root === 'winter/';
+  if (winter || sceneStates.mower !== 'on' || view !== 'back-yard' || shown?.view !== view || document.hidden) {
+    mower.hidden = true;
+    mowerOn = false;
+    clearInterval(mowerTimer);
+    mowerTimer = undefined;
+    return;
+  }
+  mower.classList.toggle('evening', shown.mode === 'evening');
+  if (cancel) return;
+  if (!mowerOn) {
+    mowerOn = true;
+    // All poses at once (about 5 kB each): fetched one at a time, they queue behind the moves
+    // the player preloads on arrival, and the first swaps would wait seconds for them.
+    for (let pose = 0; pose < mowerPoses; pose++) mowerPicture(pose);
+    nextMowerPose();
+  }
+  if (mowerTiming === mowerEvery && (mowerTimer || mowerEvery === 'visit')) return;
+  clearInterval(mowerTimer);
+  mowerTimer = undefined;
+  mowerTiming = mowerEvery;
+  if (mowerEvery !== 'visit') mowerTimer = setInterval(nextMowerPose, mowerEvery * 1000);
+}
+document.addEventListener('visibilitychange', syncMower);
 
 function setControls() {
   for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.view === view));
@@ -105,7 +161,7 @@ function setControls() {
         control.disabled = sceneStates.car === 'away';
         control.checked = !control.disabled && sceneStates.plugged === 'on';
       }
-    } else control.value = sceneStates[control.name];
+    } else control.value = control.name === 'mower_every' ? mowerEvery : sceneStates[control.name];
   }
   light.setAttribute('aria-pressed', String(lighting === 'evening'));
   light.title = lighting === 'evening' ? 'Evening' : 'Daylight';
@@ -348,6 +404,7 @@ async function showSelection(signal) {
 
 async function refresh(interrupt = false) {
   setControls();
+  syncMower();
   pending = true;
   if (cancel) {
     if (interrupt) cancel.abort();
@@ -370,6 +427,7 @@ async function refresh(interrupt = false) {
     }
     cancel = null;
   }
+  syncMower();
 }
 
 function syncAddress() {
@@ -384,6 +442,8 @@ function syncAddress() {
     if (value === allowedStates[key][0]) address.searchParams.delete(key);
     else address.searchParams.set(key, value);
   }
+  if (mowerEvery === '3') address.searchParams.delete('mower_every');
+  else address.searchParams.set('mower_every', mowerEvery);
   for (const key of Object.keys(shades)) {
     if (shades[key] === baseline[key]) address.searchParams.delete(key);
     else address.searchParams.set(key, shades[key]);
@@ -447,6 +507,14 @@ function select({view: next, lighting: light, theme: look, decorations: shownDec
       sceneStates[key] = states[key];
       changed = true;
     }
+  }
+  // A new rhythm for the mower needs no new picture of the house.
+  const every = states.mower_every === undefined ? undefined : String(states.mower_every);
+  if (validEvery(every) && every !== mowerEvery) {
+    mowerEvery = every;
+    syncAddress();
+    setControls();
+    syncMower();
   }
   const viewChanged = Object.hasOwn(viewNames, next) && next !== view;
   const lightChanged = (light === 'day' || light === 'evening') && light !== lighting;

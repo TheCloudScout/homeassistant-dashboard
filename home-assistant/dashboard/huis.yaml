@@ -42,6 +42,7 @@ views:
       car: binary_sensor.ultraman_op_de_oprit
       plugged: binary_sensor.ultraman_charge_cable
       bin: sensor.kliko_aan_straat
+      mower: lawn_mower.benny_lawn_mower
       flag: input_boolean.vlag_uit
       tricolour: input_boolean.perenbomen_rood_wit_blauw
       decorations:
@@ -108,6 +109,12 @@ views:
         label: Gazon
         icon: mdi:sprinkler-variant
         action: toggle
+        move_when:
+          entity: lawn_mower.benny_lawn_mower
+          state:
+          - mowing
+          - returning
+          y: 74
       - view: back-yard
         x: 21
         y: 84
@@ -126,6 +133,12 @@ views:
         label: Oost
         icon: mdi:water
         action: toggle
+        move_when:
+          entity: lawn_mower.benny_lawn_mower
+          state:
+          - mowing
+          - returning
+          y: 61
       - view: main-overview
         x: 20
         y: 90
@@ -225,6 +238,27 @@ views:
             entity_id: switch.heavy_duty_switch
           confirmation:
             text: Jacuzzi aan- of uitzetten? Uit betekent ook geen verwarming en filtering.
+      - view: back-yard
+        x: 74.5
+        y: 58.5
+        action: mower
+        entity: lawn_mower.benny_lawn_mower
+        icon: mdi:robot-mower
+        label: Benny
+        label_line: true
+        placeholder: offline
+        state_text:
+          mowing: maait
+          returning: gaat terug
+          docked: in station
+          paused: gepauzeerd
+          error: storing
+        active_when:
+          entity: lawn_mower.benny_lawn_mower
+          state:
+          - mowing
+          - returning
+          color: '#43a047'
       - view: energy
         x: 37
         y: 20.5

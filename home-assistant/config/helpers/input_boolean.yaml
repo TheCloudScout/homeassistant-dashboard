@@ -15,6 +15,9 @@ input_boolean:
     name: Huis DEV laadkabel
     icon: mdi:ev-plug-type2
     initial: false
+  huis_dev_maaier:
+    name: Huis DEV maaier
+    icon: mdi:robot-mower
   huis_dev_perenbomen:
     name: Huis DEV perenbomen
     icon: mdi:pine-tree
