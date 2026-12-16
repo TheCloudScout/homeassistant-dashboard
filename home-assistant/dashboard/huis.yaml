@@ -4536,10 +4536,111 @@ views:
       icon: mdi:car-electric
       heading_style: title
     - type: custom:house-charge-limit-card
-      entity: number.ultraman_charge_limit
+      entity: input_number.ultraman_laadlimiet
       name: Laadlimiet
       grid_options:
         columns: full
+    - type: heading
+      heading: Lange rit
+      icon: mdi:car-arrow-right
+      heading_style: subtitle
+      grid_options:
+        columns: full
+    - type: horizontal-stack
+      grid_options:
+        columns: full
+      cards:
+      - type: custom:mushroom-template-card
+        entity: input_boolean.ultraman_lange_rit_ma
+        primary: Ma
+        secondary: '{% set d = state_attr(''sensor.ultraman_nachtdoel'', ''dag'') %}{% set dd = as_datetime(d) if d else none %}{% if dd and dd.weekday() == 0 %}{{ ''vandaag'' if dd.date() == now().date() else ''morgen'' }}{% else %}{{ ''rit'' if is_state(''input_boolean.ultraman_lange_rit_ma'', ''on'') else ''thuis'' }}{% endif %}'
+        vertical: true
+        icon: '{{ ''mdi:map-marker-distance'' if is_state(''input_boolean.ultraman_lange_rit_ma'', ''on'') else ''mdi:home-outline'' }}'
+        color: '{{ ''blue'' if is_state(''input_boolean.ultraman_lange_rit_ma'', ''on'') else ''disabled'' }}'
+        tap_action:
+          action: toggle
+        hold_action:
+          action: more-info
+        card_mod:
+          style: '.content.vertical { padding: 6px 2px !important; gap: 2px !important; } ha-tile-icon { --tile-icon-size: 28px; --mdc-icon-size: 18px; } ha-tile-info { --tile-info-primary-font-size: 12.5px; --tile-info-secondary-font-size: 10.5px; --tile-info-primary-line-height: 15px; --tile-info-secondary-line-height: 13px; }'
+      - type: custom:mushroom-template-card
+        entity: input_boolean.ultraman_lange_rit_di
+        primary: Di
+        secondary: '{% set d = state_attr(''sensor.ultraman_nachtdoel'', ''dag'') %}{% set dd = as_datetime(d) if d else none %}{% if dd and dd.weekday() == 1 %}{{ ''vandaag'' if dd.date() == now().date() else ''morgen'' }}{% else %}{{ ''rit'' if is_state(''input_boolean.ultraman_lange_rit_di'', ''on'') else ''thuis'' }}{% endif %}'
+        vertical: true
+        icon: '{{ ''mdi:map-marker-distance'' if is_state(''input_boolean.ultraman_lange_rit_di'', ''on'') else ''mdi:home-outline'' }}'
+        color: '{{ ''blue'' if is_state(''input_boolean.ultraman_lange_rit_di'', ''on'') else ''disabled'' }}'
+        tap_action:
+          action: toggle
+        hold_action:
+          action: more-info
+        card_mod:
+          style: '.content.vertical { padding: 6px 2px !important; gap: 2px !important; } ha-tile-icon { --tile-icon-size: 28px; --mdc-icon-size: 18px; } ha-tile-info { --tile-info-primary-font-size: 12.5px; --tile-info-secondary-font-size: 10.5px; --tile-info-primary-line-height: 15px; --tile-info-secondary-line-height: 13px; }'
+      - type: custom:mushroom-template-card
+        entity: input_boolean.ultraman_lange_rit_wo
+        primary: Wo
+        secondary: '{% set d = state_attr(''sensor.ultraman_nachtdoel'', ''dag'') %}{% set dd = as_datetime(d) if d else none %}{% if dd and dd.weekday() == 2 %}{{ ''vandaag'' if dd.date() == now().date() else ''morgen'' }}{% else %}{{ ''rit'' if is_state(''input_boolean.ultraman_lange_rit_wo'', ''on'') else ''thuis'' }}{% endif %}'
+        vertical: true
+        icon: '{{ ''mdi:map-marker-distance'' if is_state(''input_boolean.ultraman_lange_rit_wo'', ''on'') else ''mdi:home-outline'' }}'
+        color: '{{ ''blue'' if is_state(''input_boolean.ultraman_lange_rit_wo'', ''on'') else ''disabled'' }}'
+        tap_action:
+          action: toggle
+        hold_action:
+          action: more-info
+        card_mod:
+          style: '.content.vertical { padding: 6px 2px !important; gap: 2px !important; } ha-tile-icon { --tile-icon-size: 28px; --mdc-icon-size: 18px; } ha-tile-info { --tile-info-primary-font-size: 12.5px; --tile-info-secondary-font-size: 10.5px; --tile-info-primary-line-height: 15px; --tile-info-secondary-line-height: 13px; }'
+      - type: custom:mushroom-template-card
+        entity: input_boolean.ultraman_lange_rit_do
+        primary: Do
+        secondary: '{% set d = state_attr(''sensor.ultraman_nachtdoel'', ''dag'') %}{% set dd = as_datetime(d) if d else none %}{% if dd and dd.weekday() == 3 %}{{ ''vandaag'' if dd.date() == now().date() else ''morgen'' }}{% else %}{{ ''rit'' if is_state(''input_boolean.ultraman_lange_rit_do'', ''on'') else ''thuis'' }}{% endif %}'
+        vertical: true
+        icon: '{{ ''mdi:map-marker-distance'' if is_state(''input_boolean.ultraman_lange_rit_do'', ''on'') else ''mdi:home-outline'' }}'
+        color: '{{ ''blue'' if is_state(''input_boolean.ultraman_lange_rit_do'', ''on'') else ''disabled'' }}'
+        tap_action:
+          action: toggle
+        hold_action:
+          action: more-info
+        card_mod:
+          style: '.content.vertical { padding: 6px 2px !important; gap: 2px !important; } ha-tile-icon { --tile-icon-size: 28px; --mdc-icon-size: 18px; } ha-tile-info { --tile-info-primary-font-size: 12.5px; --tile-info-secondary-font-size: 10.5px; --tile-info-primary-line-height: 15px; --tile-info-secondary-line-height: 13px; }'
+      - type: custom:mushroom-template-card
+        entity: input_boolean.ultraman_lange_rit_vr
+        primary: Vr
+        secondary: '{% set d = state_attr(''sensor.ultraman_nachtdoel'', ''dag'') %}{% set dd = as_datetime(d) if d else none %}{% if dd and dd.weekday() == 4 %}{{ ''vandaag'' if dd.date() == now().date() else ''morgen'' }}{% else %}{{ ''rit'' if is_state(''input_boolean.ultraman_lange_rit_vr'', ''on'') else ''thuis'' }}{% endif %}'
+        vertical: true
+        icon: '{{ ''mdi:map-marker-distance'' if is_state(''input_boolean.ultraman_lange_rit_vr'', ''on'') else ''mdi:home-outline'' }}'
+        color: '{{ ''blue'' if is_state(''input_boolean.ultraman_lange_rit_vr'', ''on'') else ''disabled'' }}'
+        tap_action:
+          action: toggle
+        hold_action:
+          action: more-info
+        card_mod:
+          style: '.content.vertical { padding: 6px 2px !important; gap: 2px !important; } ha-tile-icon { --tile-icon-size: 28px; --mdc-icon-size: 18px; } ha-tile-info { --tile-info-primary-font-size: 12.5px; --tile-info-secondary-font-size: 10.5px; --tile-info-primary-line-height: 15px; --tile-info-secondary-line-height: 13px; }'
+      - type: custom:mushroom-template-card
+        entity: input_boolean.ultraman_lange_rit_za
+        primary: Za
+        secondary: '{% set d = state_attr(''sensor.ultraman_nachtdoel'', ''dag'') %}{% set dd = as_datetime(d) if d else none %}{% if dd and dd.weekday() == 5 %}{{ ''vandaag'' if dd.date() == now().date() else ''morgen'' }}{% else %}{{ ''rit'' if is_state(''input_boolean.ultraman_lange_rit_za'', ''on'') else ''thuis'' }}{% endif %}'
+        vertical: true
+        icon: '{{ ''mdi:map-marker-distance'' if is_state(''input_boolean.ultraman_lange_rit_za'', ''on'') else ''mdi:home-outline'' }}'
+        color: '{{ ''blue'' if is_state(''input_boolean.ultraman_lange_rit_za'', ''on'') else ''disabled'' }}'
+        tap_action:
+          action: toggle
+        hold_action:
+          action: more-info
+        card_mod:
+          style: '.content.vertical { padding: 6px 2px !important; gap: 2px !important; } ha-tile-icon { --tile-icon-size: 28px; --mdc-icon-size: 18px; } ha-tile-info { --tile-info-primary-font-size: 12.5px; --tile-info-secondary-font-size: 10.5px; --tile-info-primary-line-height: 15px; --tile-info-secondary-line-height: 13px; }'
+      - type: custom:mushroom-template-card
+        entity: input_boolean.ultraman_lange_rit_zo
+        primary: Zo
+        secondary: '{% set d = state_attr(''sensor.ultraman_nachtdoel'', ''dag'') %}{% set dd = as_datetime(d) if d else none %}{% if dd and dd.weekday() == 6 %}{{ ''vandaag'' if dd.date() == now().date() else ''morgen'' }}{% else %}{{ ''rit'' if is_state(''input_boolean.ultraman_lange_rit_zo'', ''on'') else ''thuis'' }}{% endif %}'
+        vertical: true
+        icon: '{{ ''mdi:map-marker-distance'' if is_state(''input_boolean.ultraman_lange_rit_zo'', ''on'') else ''mdi:home-outline'' }}'
+        color: '{{ ''blue'' if is_state(''input_boolean.ultraman_lange_rit_zo'', ''on'') else ''disabled'' }}'
+        tap_action:
+          action: toggle
+        hold_action:
+          action: more-info
+        card_mod:
+          style: '.content.vertical { padding: 6px 2px !important; gap: 2px !important; } ha-tile-icon { --tile-icon-size: 28px; --mdc-icon-size: 18px; } ha-tile-info { --tile-info-primary-font-size: 12.5px; --tile-info-secondary-font-size: 10.5px; --tile-info-primary-line-height: 15px; --tile-info-secondary-line-height: 13px; }'
     - type: custom:mushroom-template-card
       entity: binary_sensor.ultraman_status
       primary: Ultraman
@@ -4576,7 +4677,7 @@ views:
     - type: custom:mushroom-template-card
       entity: input_boolean.ultraman_slim_laden
       primary: Slim laden
-      secondary: '{% set on = is_state(''input_boolean.ultraman_slim_laden'', ''on'') %}{% set cab = states(''binary_sensor.ultraman_charge_cable'') %}{% set c = states(''sensor.ultraman_charging'') %}{% set st = states(''sensor.ultraman_laadstart'') %}{% set p = states(''sensor.ultraman_laadprijs'') %}{% set ts = state_attr(''input_datetime.ultraman_laadstart_ingesteld'', ''timestamp'') %}{% set lvl = states(''sensor.ultraman_battery_level'') | float(0) %}{% set lim = states(''number.ultraman_charge_limit'') | float(80) %}{% if not on %}Uit, laadt direct bij aansluiten{% elif c in [''charging'', ''starting''] %}Aan, laadt nu{% elif c == ''complete'' or lim - lvl < 1.4 %}Aan, accu staat op de laadlimiet{% elif cab != ''on'' %}Aan, plant de goedkoopste uren bij aansluiten{% elif as_datetime(st) is not none %}{% set t = as_local(as_datetime(st)) %}Start {{ '''' if t.date() == now().date() else ''vannacht '' if t.hour < 7 else ''morgen '' }}{{ t.strftime(''%H:%M'') }}, ca. {{ ((lim - lvl) * 0.075) | float | round(1) | string | replace(''.'', '','') }} uur{{ '', gem. € '' ~ (p | float | round(2) | string | replace(''.'', '','')) ~ '' per kWh'' if p | is_number else '''' }}{{ '''' if ts and (as_timestamp(st) - ts) | abs < 60 else '', nog niet naar de auto gestuurd'' }}{% else %}Aan{% endif %}'
+      secondary: '{% set on = is_state(''input_boolean.ultraman_slim_laden'', ''on'') %}{% set cab = states(''binary_sensor.ultraman_charge_cable'') %}{% set c = states(''sensor.ultraman_charging'') %}{% set st = states(''sensor.ultraman_laadstart'') %}{% set p = states(''sensor.ultraman_laadprijs'') %}{% set ts = state_attr(''input_datetime.ultraman_laadstart_ingesteld'', ''timestamp'') %}{% set lvl = states(''sensor.ultraman_battery_level'') | float(0) %}{% set lim = states(''sensor.ultraman_nachtdoel'') | float(80) %}{% set rd = state_attr(''sensor.ultraman_nachtdoel'', ''reden'') or '''' %}{% set zd = state_attr(''sensor.ultraman_nachtdoel'', ''zon_doel'') %}{% set proef = not is_state(''input_boolean.ultraman_zonneladen_proef'', ''off'') %}{% set za = states(''input_number.ultraman_zon_amps'') | int(0) %}{% if not on %}Uit, laadt direct bij aansluiten{% elif is_state(''input_boolean.ultraman_zonneladen_actief'', ''on'') %}{{ (''Proef: zou op zon laden, '' ~ za ~ '' A'') if proef else (''Laadt op zon, '' ~ za ~ '' A ('' ~ ((za * 0.69) | round(1) | string | replace(''.'', '','')) ~ '' kW)'') }}{% elif c in [''charging'', ''starting''] %}Aan, laadt nu{% elif c == ''complete'' or lim - lvl < 1.4 %}Aan, accu staat op de laadlimiet{% elif cab != ''on'' %}Aan, plant de goedkoopste uren bij aansluiten{% elif as_datetime(st) is not none %}{% set t = as_local(as_datetime(st)) %}Start {{ '''' if t.date() == now().date() else ''vannacht '' if t.hour < 7 else ''morgen '' }}{{ t.strftime(''%H:%M'') }} tot {{ lim | int }}%, ca. {{ ((lim - lvl) * 0.075) | float | round(1) | string | replace(''.'', '','') }} uur{{ '', gem. € '' ~ (p | float | round(2) | string | replace(''.'', '','')) ~ '' per kWh'' if p | is_number else '''' }}{{ ('', proef: zou tot '' ~ zd ~ ''%, '' ~ rd[7:]) if rd.startswith(''Proef: '') else (('', '' ~ rd) if rd and rd != ''geen zon verwacht'' else '''') }}{{ '''' if ts and (as_timestamp(st) - ts) | abs < 60 else '', nog niet naar de auto gestuurd'' }}{% else %}Aan{% endif %}'
       icon: mdi:cash-clock
       color: '{{ ''green'' if is_state(''input_boolean.ultraman_slim_laden'', ''on'') else ''disabled'' }}'
       multiline_secondary: true

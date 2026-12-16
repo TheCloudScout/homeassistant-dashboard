@@ -84,3 +84,11 @@ input_select:
     - Patiotuin
     - Muziek
     - Batterijen
+  zonprognose_bron:
+    name: Zonprognose bron
+    icon: mdi:weather-partly-cloudy
+    options:
+    - VRM
+    - Forecast.Solar
+    - Open-Meteo
+    - Solcast

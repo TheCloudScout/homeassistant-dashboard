@@ -1,0 +1,144 @@
+# Ultraman zonneladen (built 16 Dec 2026), design: 2026-12-16-ultraman-zonneladen-design.md in Koos' HA notes.
+# The night target for the car: the slider ('Laadlimiet'), lowered to leave room for a sunny coming day, or the long-drive level.
+# "Coming day" = the date of the next 07:00. Surplus = factor x solar forecast - house use while the sun is up
+#   - room left in the house battery at sunrise (DESS minimum SoC, the conservative guess), in car % at 0.79 kWh per %.
+# House use is a helper (input_number.huisverbruik_overdag), measured 7-15 Dec 2026 at 8.4 kWh; re-measure in spring.
+# While input_boolean.ultraman_zonneladen_proef is on, the night target ignores the sun; zon_doel shows what it would be.
+# Each variable is PREAMBLE (reads states) + LOGIC (pure); the source of truth is zl_templates.py in zonneladen-build.
+# binary_sensor.ultraman_zonoverschot_genoeg: car home, plugged in, slim laden on, below the solar maximum, and either
+#   house battery >= the 'vol' threshold or feed-in price < EUR 0.01, with >= 3450 W (5 A) available, or import price < EUR 0.01.
+#   Available = export + what the car draws, capped at the solar power. On after 5 min, off after 10 min.
+- triggers:
+  - trigger: time_pattern
+    minutes: /5
+  - trigger: time
+    at: 07:00:05
+  - trigger: homeassistant
+    event: start
+  - trigger: event
+    event_type: event_template_reloaded
+  - trigger: state
+    entity_id:
+    - input_select.zonprognose_bron
+    - input_number.zonprognose_factor
+    - input_number.huisverbruik_overdag
+    - input_number.ultraman_laadlimiet
+    - input_number.ultraman_lange_rit_met_zon
+    - input_number.ultraman_minimum
+    - input_number.ultraman_zon_drempel
+    - input_boolean.ultraman_zonneladen_proef
+    - input_boolean.ultraman_lange_rit_ma
+    - input_boolean.ultraman_lange_rit_di
+    - input_boolean.ultraman_lange_rit_wo
+    - input_boolean.ultraman_lange_rit_do
+    - input_boolean.ultraman_lange_rit_vr
+    - input_boolean.ultraman_lange_rit_za
+    - input_boolean.ultraman_lange_rit_zo
+  variables:
+    dag: |-
+      {%- set uur = now().hour -%}
+      {%- set weekdag_vandaag = now().weekday() -%}
+      {%- set vandaag = uur < 7 -%}
+      {{ {'vandaag': vandaag, 'weekdag': weekdag_vandaag if vandaag else (weekdag_vandaag + 1) % 7} }}
+    ov: |-
+      {%- set middernacht = as_datetime(middernacht) if middernacht is defined else today_at('00:00') -%}
+      {%- set bron = states('input_select.zonprognose_bron') -%}
+      {%- set fs = 'sensor.solar_production_forecast_estimated_energy_production_' -%}
+      {%- set bronnen = {
+        'VRM': [('sensor.victron_remote_monitoring_estimated_energy_production_', '')],
+        'Forecast.Solar': [('sensor.energy_production_', ''), (fs, ''), (fs, '_2'), (fs, '_3')],
+        'Open-Meteo': [('sensor.open_meteo_energy_production_', '')],
+        'Solcast': [('sensor.solcast_pv_forecast_forecast_', '')]} -%}
+      {%- set delen = bronnen.get(bron, bronnen['VRM']) -%}
+      {%- set ns = namespace(w=[]) -%}
+      {%- for pre, suf in delen -%}
+        {%- set e = pre ~ ('today' if dag.vandaag else 'tomorrow') ~ suf -%}
+        {%- if dag.vandaag and (states[e].last_reported if states[e] else middernacht) < middernacht -%}
+          {%- set e = pre ~ 'tomorrow' ~ suf -%}
+        {%- endif -%}
+        {%- if states(e) | is_number -%}{%- set ns.w = ns.w + [states(e) | float] -%}{%- endif -%}
+      {%- endfor -%}
+      {%- set schaal = 18.63 / 15.03 if bron == 'Solcast' else 1 -%}
+      {%- set prognose_kwh = (ns.w | sum) * schaal if ns.w | count == delen | count else none -%}
+      {%- set factor = states('input_number.zonprognose_factor') | float(0.7) -%}
+      {%- set huis_kwh = states('input_number.huisverbruik_overdag') | float(8.5) -%}
+      {%- set soc_ochtend = states('sensor.ac_system_0_dynamic_ess_minimum_soc') | float(10) -%}
+      {%- set batt_kwh = 32 -%}
+      {%- set kwh_per_pct = 0.79 -%}
+      {%- if prognose_kwh is number -%}
+        {%- set kwh = [0, factor * prognose_kwh - huis_kwh - (100 - soc_ochtend) / 100 * batt_kwh] | max -%}
+      {%- else -%}
+        {%- set kwh = 0 -%}
+      {%- endif -%}
+      {{ {'kwh': kwh | round(1), 'pct': (kwh / kwh_per_pct) | round(0, 'floor') | int,
+          'prognose_kwh': prognose_kwh | round(2) if prognose_kwh is number else none, 'huis_kwh': huis_kwh, 'soc_ochtend': soc_ochtend} }}
+    nd: |-
+      {%- set lange_rit = is_state('input_boolean.ultraman_lange_rit_' ~ ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'][dag.weekdag], 'on') -%}
+      {%- set overschot_kwh = ov.kwh -%}
+      {%- set overschot_pct = ov.pct -%}
+      {%- set slider = states('input_number.ultraman_laadlimiet') | float(80) -%}
+      {%- set met_zon = states('input_number.ultraman_lange_rit_met_zon') | float(70) -%}
+      {%- set minimum = states('input_number.ultraman_minimum') | float(50) -%}
+      {%- set zon_drempel = states('input_number.ultraman_zon_drempel') | float(5) -%}
+      {%- set proef = not is_state('input_boolean.ultraman_zonneladen_proef', 'off') -%}
+      {%- macro nl(x) -%}{%- set x = x | round(1) -%}{{ (x | int) if x == (x | int) else (x | string | replace('.', ',')) }}{%- endmacro -%}
+      {%- if lange_rit -%}
+        {%- set zon = overschot_kwh >= zon_drempel -%}
+        {%- set zon_doel = [slider, met_zon] | min if zon else slider -%}
+        {%- set zon_reden = 'lange rit, zon verwacht' if zon else 'lange rit' -%}
+      {%- else -%}
+        {%- set zon_doel = [slider, [minimum, slider - (overschot_pct // 5) * 5] | max] | min -%}
+        {%- set zon_reden = ('ruimte voor ' ~ nl(overschot_kwh) ~ ' kWh zon') if overschot_pct >= 5 else 'geen zon verwacht' -%}
+      {%- endif -%}
+      {%- set doel = slider if proef else zon_doel -%}
+      {%- set reden = ('Proef: ' ~ zon_reden) if zon_doel != doel else zon_reden -%}
+      {{ {'doel': doel | int, 'zon_doel': zon_doel | int, 'reden': reden} }}
+  sensor:
+  - name: Zonoverschot morgen
+    unique_id: zonoverschot_morgen
+    icon: mdi:solar-power-variant-outline
+    unit_of_measurement: kWh
+    state: '{{ ov.kwh }}'
+    attributes:
+      pct: '{{ ov.pct }}'
+      bron: '{{ states(''input_select.zonprognose_bron'') }}'
+      prognose_kwh: '{{ ov.prognose_kwh }}'
+      huis_kwh: '{{ ov.huis_kwh }}'
+      soc_ochtend: '{{ ov.soc_ochtend }}'
+      dag: '{{ (now() + timedelta(days=0 if dag.vandaag else 1)).date() | string }}'
+  - name: Ultraman nachtdoel
+    unique_id: ultraman_nachtdoel
+    icon: mdi:battery-charging-high
+    unit_of_measurement: '%'
+    state: '{{ nd.doel }}'
+    attributes:
+      zon_doel: '{{ nd.zon_doel }}'
+      reden: '{{ nd.reden }}'
+      lange_rit: '{{ is_state(''input_boolean.ultraman_lange_rit_'' ~ [''ma'', ''di'', ''wo'', ''do'', ''vr'', ''za'', ''zo''][dag.weekdag], ''on'') }}'
+      dag: '{{ (now() + timedelta(days=0 if dag.vandaag else 1)).date() | string }}'
+      proef: '{{ not is_state(''input_boolean.ultraman_zonneladen_proef'', ''off'') }}'
+- binary_sensor:
+  - name: Ultraman zonoverschot genoeg
+    unique_id: ultraman_zonoverschot_genoeg
+    icon: mdi:solar-power
+    state: |-
+      {%- set export_w = 0 - states('sensor.grid_power') | float(0) -%}
+      {%- set auto_w = states('sensor.laadpaal_power') | float(0) -%}
+      {%- set pv_w = states('sensor.zonnepanelen_vermogen') | float(0) -%}
+      {%- set inkoop = states('sensor.zonneplan_current_quarter_hourly_electricity_tariff') | float(1) -%}
+      {%- set kabel = is_state('binary_sensor.ultraman_charge_cable', 'on') -%}
+      {%- set lvl = states('sensor.ultraman_battery_level') | float(100) -%}
+      {%- set zon_max = states('input_number.ultraman_zon_maximum') | float(90) -%}
+      {%- set batt_w = states('sensor.thuisbatterij_vermogen') | float(0) -%}
+      {%- set slim = is_state('input_boolean.ultraman_slim_laden', 'on') -%}
+      {%- set thuis = is_state('binary_sensor.ultraman_located_at_home', 'on') -%}
+      {%- set soc = states('sensor.thuisbatterij_laadtoestand') | float(0) -%}
+      {%- set vol_drempel = states('input_number.thuisbatterij_vol_drempel') | float(90) -%}
+      {%- set teruglever = states('sensor.zonneplan_current_return_price') | float(1) -%}
+      {%- set beschikbaar_w = [export_w + auto_w + [batt_w, 0] | min, pv_w] | min -%}
+      {%- set batterij_of_gratis = soc >= vol_drempel or teruglever < 0.01 -%}
+      {{ thuis and kabel and slim and lvl < zon_max and ((batterij_of_gratis and beschikbaar_w >= 3450) or inkoop < 0.01) }}
+    delay_on:
+      minutes: 5
+    delay_off:
+      minutes: 10

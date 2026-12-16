@@ -763,16 +763,21 @@
   mode: queued
 - id: ultraman_slim_laden
   alias: 'Ultraman: slim laden (goedkoopste uren)'
-  description: 'Zet het laadschema van de Tesla (Charge schedule, id 1795988090, alle
-    dagen, locatie thuis) op het goedkoopste aaneengesloten blok (Zonneplan-prijzen)
-    dat lang genoeg is om tot de laadlimiet te komen, venster tot 07:00 (sensor.ultraman_laadstart).
-    Plant om 15:00 (nieuwe prijzen) als de auto thuis is en wakker of aangesloten
-    (een slapende, losgekoppelde auto niet wekken: wekken kost 20 Teslemetry-credits,
-    een commando 1; aansluiten plant toch opnieuw), bij thuiskomst, bij aansluiten
-    thuis en als de laadlimiet verandert. Alleen een commando als de tijd verandert,
-    nooit tijdens het laden. Het schema geldt alleen thuis: bij een publieke lader
-    of Supercharger laadt de auto gewoon direct. Slim laden uit = schema uit, dus
-    direct laden.'
+  description: 'Zet de laadlimiet van de Tesla op het nachtdoel (sensor.ultraman_nachtdoel:
+    de Laadlimiet-slider, of lager als er morgen zon over is, of het lange-ritniveau)
+    en het laadschema (Charge schedule, id 1795988090, alle dagen, locatie thuis)
+    op het goedkoopste aaneengesloten blok (Zonneplan-prijzen) dat lang genoeg is
+    om het nachtdoel te halen, venster tot 07:00 (sensor.ultraman_laadstart). Plant
+    om 15:00 (nieuwe prijzen), bij thuiskomst, bij aansluiten thuis, als de slider
+    of het nachtdoel verandert en na zonneladen (event ultraman_herplan). De laadlimiet
+    gaat ook tijdens het laden en buiten de deur mee (dan de slider zelf), behalve
+    terwijl zonneladen loopt; het schema alleen thuis, met slim laden aan en niet
+    tijdens het laden. Alleen als de auto wakker of aangesloten is (een slapende,
+    losgekoppelde auto niet wekken: wekken kost 20 Teslemetry-credits, een commando
+    1). Alleen een commando als de waarde verandert; elk commando telt in counter.ultraman_commandos_vandaag.
+    HA is de baas over de laadlimiet: een limiet uit de Tesla-app wordt bij de volgende
+    planning overschreven. Het schema geldt alleen thuis. Slim laden uit = schema
+    uit, dus direct laden.'
   triggers:
   - trigger: time
     at: '15:00:00'
@@ -792,9 +797,9 @@
     id: plan
     from: 'off'
   - trigger: state
-    entity_id: number.ultraman_charge_limit
+    entity_id: input_number.ultraman_laadlimiet
     for:
-      minutes: 2
+      seconds: 5
     id: plan
     not_from:
     - unavailable
@@ -802,6 +807,20 @@
     not_to:
     - unavailable
     - unknown
+  - trigger: state
+    entity_id: sensor.ultraman_nachtdoel
+    for:
+      minutes: 5
+    id: plan
+    not_from:
+    - unavailable
+    - unknown
+    not_to:
+    - unavailable
+    - unknown
+  - trigger: event
+    event_type: ultraman_herplan
+    id: plan
   - trigger: state
     entity_id: input_boolean.ultraman_slim_laden
     to: 'on'
@@ -837,41 +856,72 @@
         id:
         - plan
         - prijzen
-      - condition: state
-        entity_id: input_boolean.ultraman_slim_laden
-        state: 'on'
-      - condition: state
-        entity_id: binary_sensor.ultraman_located_at_home
-        state: 'on'
       - condition: template
-        value_template: '{{ trigger.id != ''prijzen'' or is_state(''binary_sensor.ultraman_status'',
-          ''on'') or is_state(''binary_sensor.ultraman_charge_cable'', ''on'') }}'
-      - condition: template
-        value_template: '{{ as_datetime(states(''sensor.ultraman_laadstart'')) is
-          not none }}'
-      - condition: template
-        value_template: '{{ states(''sensor.ultraman_charging'') not in [''charging'',
-          ''starting'', ''complete''] }}'
-      - condition: template
-        value_template: '{{ (as_timestamp(states(''sensor.ultraman_laadstart'')) -
-          (state_attr(''input_datetime.ultraman_laadstart_ingesteld'', ''timestamp'')
-          or 0)) | abs > 60 }}'
+        value_template: '{{ is_state(''binary_sensor.ultraman_status'', ''on'') or
+          is_state(''binary_sensor.ultraman_charge_cable'', ''on'') }}'
       sequence:
-      - action: teslemetry.add_charge_schedule
-        data:
-          device_id: c365db2c9571cc702b55de38883dca6a
-          id: '{{ schema_id }}'
-          days_of_week: '{{ dagen }}'
-          enable: true
-          start_time: '{{ as_local(as_datetime(states(''sensor.ultraman_laadstart''))).strftime(''%H:%M:00'')
-            }}'
-          end_time: 07:00:00
-          one_time: false
-      - action: input_datetime.set_datetime
-        target:
-          entity_id: input_datetime.ultraman_laadstart_ingesteld
-        data:
-          timestamp: '{{ as_timestamp(states(''sensor.ultraman_laadstart'')) }}'
+      - variables:
+          doel: '{{ states(''sensor.ultraman_nachtdoel'') if is_state(''binary_sensor.ultraman_located_at_home'',
+            ''on'') and is_state(''input_boolean.ultraman_slim_laden'', ''on'') else
+            states(''input_number.ultraman_laadlimiet'') }}'
+          bron: '{{ state_attr(''sensor.ultraman_nachtdoel'', ''reden'') if is_state(''binary_sensor.ultraman_located_at_home'',
+            ''on'') and is_state(''input_boolean.ultraman_slim_laden'', ''on'') else
+            ''Laadlimiet-slider'' }}'
+      - if:
+        - condition: template
+          value_template: '{{ doel | is_number and is_state(''input_boolean.ultraman_zonneladen_actief'',
+            ''off'') and doel | float != states(''number.ultraman_charge_limit'')
+            | float(0) }}'
+        then:
+        - action: number.set_value
+          target:
+            entity_id: number.ultraman_charge_limit
+          data:
+            value: '{{ doel | int }}'
+        - action: counter.increment
+          target:
+            entity_id: counter.ultraman_commandos_vandaag
+        - action: logbook.log
+          data:
+            name: Ultraman slim laden
+            entity_id: number.ultraman_charge_limit
+            message: Laadlimiet naar {{ doel | int }}% ({{ bron }})
+      - if:
+        - condition: state
+          entity_id: input_boolean.ultraman_slim_laden
+          state: 'on'
+        - condition: state
+          entity_id: binary_sensor.ultraman_located_at_home
+          state: 'on'
+        - condition: template
+          value_template: '{{ as_datetime(states(''sensor.ultraman_laadstart'')) is
+            not none }}'
+        - condition: template
+          value_template: '{{ states(''sensor.ultraman_charging'') not in [''charging'',
+            ''starting'', ''complete''] }}'
+        - condition: template
+          value_template: '{{ (as_timestamp(states(''sensor.ultraman_laadstart''))
+            - (state_attr(''input_datetime.ultraman_laadstart_ingesteld'', ''timestamp'')
+            or 0)) | abs > 60 }}'
+        then:
+        - action: teslemetry.add_charge_schedule
+          data:
+            device_id: c365db2c9571cc702b55de38883dca6a
+            id: '{{ schema_id }}'
+            days_of_week: '{{ dagen }}'
+            enable: true
+            start_time: '{{ as_local(as_datetime(states(''sensor.ultraman_laadstart''))).strftime(''%H:%M:00'')
+              }}'
+            end_time: 07:00:00
+            one_time: false
+        - action: input_datetime.set_datetime
+          target:
+            entity_id: input_datetime.ultraman_laadstart_ingesteld
+          data:
+            timestamp: '{{ as_timestamp(states(''sensor.ultraman_laadstart'')) }}'
+        - action: counter.increment
+          target:
+            entity_id: counter.ultraman_commandos_vandaag
   variables:
     schema_id: 1795988090
     dagen:
@@ -1651,3 +1701,282 @@
         target:
           entity_id: light.kerstverlichting
   mode: single
+- id: ultraman_zonneladen
+  alias: 'Ultraman: zonneladen (overschot)'
+  description: 'Laadt de Tesla met zonne-overschot als de thuisbatterij (bijna) vol
+    is of terugleveren niets oplevert (binary_sensor.ultraman_zonoverschot_genoeg).
+    Elke 3 minuten een besluit: starten, de stroom (5-16 A) aanpassen aan het overschot,
+    of stoppen; minstens 3 minuten tussen twee stroomwijzigingen en een daglimiet
+    (input_number.ultraman_commandos_max). Proef aan (input_boolean.ultraman_zonneladen_proef):
+    alleen een logboekregel met wat het zou doen, niets naar de auto. Na stoppen plant
+    ultraman_slim_laden de nacht opnieuw (event ultraman_herplan).'
+  triggers:
+  - trigger: time_pattern
+    minutes: /3
+  - trigger: state
+    entity_id: binary_sensor.ultraman_zonoverschot_genoeg
+    not_from:
+    - unavailable
+    - unknown
+    not_to:
+    - unavailable
+    - unknown
+  conditions:
+  - condition: template
+    value_template: '{{ s.actie != ''geen'' }}'
+  actions:
+  - variables:
+      proef: '{{ not is_state(''input_boolean.ultraman_zonneladen_proef'', ''off'')
+        }}'
+  - action: logbook.log
+    data:
+      name: Ultraman zonneladen
+      entity_id: number.ultraman_charge_current
+      message: '{{ (''Proef: zou '' ~ s.tekst) if proef else (s.tekst[:1] | upper
+        ~ s.tekst[1:]) }}{{ ('' ('' ~ s.reden ~ '')'') if s.actie != ''stop'' and
+        s.reden else '''' }}'
+  - if:
+    - condition: template
+      value_template: '{{ s.actie == ''start'' }}'
+    then:
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.ultraman_zonneladen_actief
+  - if:
+    - condition: template
+      value_template: '{{ s.actie in [''stop'', ''los''] }}'
+    then:
+    - action: input_boolean.turn_off
+      target:
+        entity_id: input_boolean.ultraman_zonneladen_actief
+  - action: input_number.set_value
+    target:
+      entity_id: input_number.ultraman_zon_amps
+    data:
+      value: '{{ s.amps }}'
+  - action: counter.set_value
+    target:
+      entity_id: counter.ultraman_commandos_vandaag
+    data:
+      value: '{{ states(''counter.ultraman_commandos_vandaag'') | int(0) + s.cmds
+        }}'
+  - action: input_datetime.set_datetime
+    target:
+      entity_id: input_datetime.ultraman_laatste_commando
+    data:
+      timestamp: '{{ as_timestamp(now()) }}'
+  - if:
+    - condition: template
+      value_template: '{{ is_state(''input_boolean.ultraman_zonneladen_proef'', ''off'')
+        and (is_state(''binary_sensor.ultraman_status'', ''on'') or is_state(''binary_sensor.ultraman_charge_cable'',
+        ''on'')) }}'
+    then:
+    - choose:
+      - conditions:
+        - condition: template
+          value_template: '{{ s.actie == ''start'' }}'
+        sequence:
+        - if:
+          - condition: template
+            value_template: '{{ states(''number.ultraman_charge_limit'') | int(0)
+              != [states(''input_number.ultraman_zon_maximum'') | int(90), states(''sensor.ultraman_nachtdoel'')
+              | int(0)] | max }}'
+          then:
+          - action: number.set_value
+            target:
+              entity_id: number.ultraman_charge_limit
+            data:
+              value: '{{ [states(''input_number.ultraman_zon_maximum'') | int(90),
+                states(''sensor.ultraman_nachtdoel'') | int(0)] | max }}'
+        - action: number.set_value
+          target:
+            entity_id: number.ultraman_charge_current
+          data:
+            value: '{{ s.amps }}'
+        - action: switch.turn_on
+          target:
+            entity_id: switch.ultraman_charge
+      - conditions:
+        - condition: template
+          value_template: '{{ s.actie == ''zet'' }}'
+        sequence:
+        - action: number.set_value
+          target:
+            entity_id: number.ultraman_charge_current
+          data:
+            value: '{{ s.amps }}'
+      - conditions:
+        - condition: template
+          value_template: '{{ s.actie == ''stop'' }}'
+        sequence:
+        - if:
+          - condition: template
+            value_template: '{{ s.uitzetten }}'
+          then:
+          - action: switch.turn_off
+            target:
+              entity_id: switch.ultraman_charge
+        - action: number.set_value
+          target:
+            entity_id: number.ultraman_charge_current
+          data:
+            value: 16
+        - if:
+          - condition: template
+            value_template: '{{ states(''sensor.ultraman_nachtdoel'') | is_number
+              }}'
+          then:
+          - action: number.set_value
+            target:
+              entity_id: number.ultraman_charge_limit
+            data:
+              value: '{{ states(''sensor.ultraman_nachtdoel'') | int }}'
+        - wait_template: '{{ states(''sensor.ultraman_charging'') not in [''charging'',
+            ''starting''] }}'
+          timeout:
+            minutes: 3
+          continue_on_timeout: true
+        - event: ultraman_herplan
+          event_data: {}
+  variables:
+    s: "{%- set export_w = 0 - states('sensor.grid_power') | float(0) -%}\n{%- set\
+      \ auto_w = states('sensor.laadpaal_power') | float(0) -%}\n{%- set pv_w = states('sensor.zonnepanelen_vermogen')\
+      \ | float(0) -%}\n{%- set inkoop = states('sensor.zonneplan_current_quarter_hourly_electricity_tariff')\
+      \ | float(1) -%}\n{%- set kabel = is_state('binary_sensor.ultraman_charge_cable',\
+      \ 'on') -%}\n{%- set lvl = states('sensor.ultraman_battery_level') | float(100)\
+      \ -%}\n{%- set zon_max = states('input_number.ultraman_zon_maximum') | float(90)\
+      \ -%}\n{%- set batt_w = states('sensor.thuisbatterij_vermogen') | float(0) -%}\n\
+      {%- set slim = is_state('input_boolean.ultraman_slim_laden', 'on') -%}\n{%-\
+      \ set genoeg = is_state('binary_sensor.ultraman_zonoverschot_genoeg', 'on')\
+      \ -%}\n{%- set actief = is_state('input_boolean.ultraman_zonneladen_actief',\
+      \ 'on') -%}\n{%- set laadt = states('sensor.ultraman_charging') in ['charging',\
+      \ 'starting'] -%}\n{%- set amps = states('input_number.ultraman_zon_amps') |\
+      \ int(0) -%}\n{%- set proef = not is_state('input_boolean.ultraman_zonneladen_proef',\
+      \ 'off') -%}\n{%- set laatste = state_attr('input_datetime.ultraman_laatste_commando',\
+      \ 'timestamp') -%}\n{%- set min_sinds_cmd = ((as_timestamp(now()) - laatste)\
+      \ / 60) if laatste is number else 999 -%}\n{%- set cmds_vandaag = states('counter.ultraman_commandos_vandaag')\
+      \ | int(0) -%}\n{%- set cmds_max = states('input_number.ultraman_commandos_max')\
+      \ | int(60) -%}\n{%- set beschikbaar_w = [export_w + auto_w + [batt_w, 0] |\
+      \ min, pv_w] | min -%}\n{%- set doel = 16 if inkoop < 0.01 else ((beschikbaar_w\
+      \ - 200) / 690) | round(0, 'floor') | int -%}\n{%- set doel = [[doel, 5] | max,\
+      \ 16] | min -%}\n{%- set uitzetten = slim and kabel -%}\n{%- set stop_cmds =\
+      \ 3 if uitzetten else 2 -%}\n{%- if not actief and genoeg and laadt -%}\n  {%-\
+      \ set r = {'actie': 'geen', 'amps': amps, 'reden': 'laadt al, zonneladen wacht',\
+      \ 'tekst': '', 'cmds': 0} -%}\n{%- elif not actief and genoeg and cmds_vandaag\
+      \ >= cmds_max -%}\n  {%- set r = {'actie': 'geen', 'amps': amps, 'reden': 'daglimiet\
+      \ commando\\'s bereikt', 'tekst': '', 'cmds': 0} -%}\n{%- elif not actief and\
+      \ genoeg -%}\n  {%- set r = {'actie': 'start', 'amps': doel, 'reden': 'genoeg\
+      \ zon over', 'tekst': 'starten met ' ~ doel ~ ' A', 'cmds': 3} -%}\n{%- elif\
+      \ actief and not genoeg -%}\n  {%- set why = 'kabel los' if not kabel else ('auto\
+      \ op ' ~ (zon_max | int) ~ '%') if lvl >= zon_max else 'slim laden uit' if not\
+      \ slim else 'te weinig overschot' -%}\n  {%- set r = {'actie': 'stop', 'amps':\
+      \ 0, 'reden': why, 'tekst': 'stoppen: ' ~ why, 'cmds': stop_cmds, 'uitzetten':\
+      \ uitzetten} -%}\n{%- elif actief and not proef and not laadt and min_sinds_cmd\
+      \ >= 6 -%}\n  {%- set r = {'actie': 'los', 'amps': 0, 'reden': 'auto laadt niet',\
+      \ 'tekst': 'loslaten: de auto laadt niet', 'cmds': 0} -%}\n{%- elif actief and\
+      \ not proef and not laadt -%}\n  {%- set r = {'actie': 'geen', 'amps': amps,\
+      \ 'reden': 'wacht tot de auto laadt', 'tekst': '', 'cmds': 0} -%}\n{%- elif\
+      \ actief and doel != amps and min_sinds_cmd < 3 -%}\n  {%- set r = {'actie':\
+      \ 'geen', 'amps': amps, 'reden': 'wacht 3 minuten', 'tekst': '', 'cmds': 0}\
+      \ -%}\n{%- elif actief and doel < amps and cmds_vandaag >= cmds_max -%}\n  {%-\
+      \ set r = {'actie': 'stop', 'amps': 0, 'reden': 'daglimiet commando\\'s bereikt',\
+      \ 'tekst': 'stoppen: daglimiet commando\\'s bereikt', 'cmds': stop_cmds, 'uitzetten':\
+      \ uitzetten} -%}\n{%- elif actief and doel != amps and cmds_vandaag >= cmds_max\
+      \ -%}\n  {%- set r = {'actie': 'geen', 'amps': amps, 'reden': 'daglimiet commando\\\
+      's bereikt', 'tekst': '', 'cmds': 0} -%}\n{%- elif actief and doel != amps -%}\n\
+      \  {%- set r = {'actie': 'zet', 'amps': doel, 'reden': 'overschot ' ~ (beschikbaar_w\
+      \ | int) ~ ' W', 'tekst': 'naar ' ~ doel ~ ' A', 'cmds': 1} -%}\n{%- else -%}\n\
+      \  {%- set r = {'actie': 'geen', 'amps': amps, 'reden': '', 'tekst': '', 'cmds':\
+      \ 0} -%}\n{%- endif -%}\n{{ r }}"
+  mode: single
+  max_exceeded: silent
+- id: ultraman_zonneladen_middernacht
+  alias: 'Ultraman: middernacht (commando''s en lange-ritknop)'
+  description: 'Om middernacht: de teller van Teslemetry-commando''s op 0 en de lange-ritknop
+    van de dag die net voorbij is terug naar zijn standaard.'
+  triggers:
+  - trigger: time
+    at: 00:00:00
+  conditions: []
+  actions:
+  - action: counter.reset
+    target:
+      entity_id: counter.ultraman_commandos_vandaag
+  - action: script.ultraman_lange_rit_herstel
+    data:
+      weekdag: '{{ (now().weekday() + 6) % 7 }}'
+  mode: single
+- id: ultraman_zonneladen_proef_wissel
+  alias: 'Ultraman: zonneladen proef gewisseld'
+  description: 'Als de proef (input_boolean.ultraman_zonneladen_proef) omgaat terwijl
+    zonneladen actief is: proef uit = de gesimuleerde lading vergeten (actief uit,
+    0 A), zodat de echte automaat netjes start; proef aan tijdens een echte lading
+    = die lading echt stoppen (laden uit, 16 A, limiet terug naar het nachtdoel, opnieuw
+    plannen).'
+  triggers:
+  - trigger: state
+    entity_id: input_boolean.ultraman_zonneladen_proef
+    from: 'on'
+    to: 'off'
+    id: uit
+  - trigger: state
+    entity_id: input_boolean.ultraman_zonneladen_proef
+    from: 'off'
+    to: 'on'
+    id: aan
+  conditions:
+  - condition: state
+    entity_id: input_boolean.ultraman_zonneladen_actief
+    state: 'on'
+  actions:
+  - if:
+    - condition: trigger
+      id: aan
+    - condition: template
+      value_template: '{{ is_state(''binary_sensor.ultraman_status'', ''on'') or is_state(''binary_sensor.ultraman_charge_cable'',
+        ''on'') }}'
+    then:
+    - if:
+      - condition: template
+        value_template: '{{ is_state(''input_boolean.ultraman_slim_laden'', ''on'')
+          and is_state(''binary_sensor.ultraman_charge_cable'', ''on'') }}'
+      then:
+      - action: switch.turn_off
+        target:
+          entity_id: switch.ultraman_charge
+    - action: number.set_value
+      target:
+        entity_id: number.ultraman_charge_current
+      data:
+        value: 16
+    - if:
+      - condition: template
+        value_template: '{{ states(''sensor.ultraman_nachtdoel'') | is_number }}'
+      then:
+      - action: number.set_value
+        target:
+          entity_id: number.ultraman_charge_limit
+        data:
+          value: '{{ states(''sensor.ultraman_nachtdoel'') | int }}'
+    - wait_template: '{{ states(''sensor.ultraman_charging'') not in [''charging'',
+        ''starting''] }}'
+      timeout:
+        minutes: 3
+      continue_on_timeout: true
+    - event: ultraman_herplan
+      event_data: {}
+  - action: input_boolean.turn_off
+    target:
+      entity_id: input_boolean.ultraman_zonneladen_actief
+  - action: input_number.set_value
+    target:
+      entity_id: input_number.ultraman_zon_amps
+    data:
+      value: 0
+  - action: logbook.log
+    data:
+      name: Ultraman zonneladen
+      entity_id: input_boolean.ultraman_zonneladen_proef
+      message: '{{ ''Proef uit: gesimuleerde zonnelading vergeten'' if trigger.id
+        == ''uit'' else ''Proef aan: echte zonnelading gestopt'' }}'
+  mode: queued

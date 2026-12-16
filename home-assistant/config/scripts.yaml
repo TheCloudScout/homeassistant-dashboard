@@ -1094,3 +1094,35 @@ onkyo_volume_stap:
       or 0) * 100) | round(0) == (nieuw * 100) | round(0) }}'
     timeout: 00:00:02
     continue_on_timeout: true
+ultraman_lange_rit_herstel:
+  alias: Ultraman lange rit herstel
+  description: 'Zet de lange-ritknop van een dag terug naar zijn standaard: woensdag
+    aan, de andere dagen uit. Wordt om middernacht aangeroepen voor de dag die net
+    voorbij is.'
+  icon: mdi:map-marker-distance
+  fields:
+    weekdag:
+      name: Weekdag
+      description: 0 = maandag ... 6 = zondag
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 6
+          step: 1
+  sequence:
+  - variables:
+      d: '{{ [''ma'', ''di'', ''wo'', ''do'', ''vr'', ''za'', ''zo''][weekdag | int]
+        }}'
+  - if:
+    - condition: template
+      value_template: '{{ d == ''wo'' }}'
+    then:
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.ultraman_lange_rit_{{ d }}
+    else:
+    - action: input_boolean.turn_off
+      target:
+        entity_id: input_boolean.ultraman_lange_rit_{{ d }}
+  mode: queued

@@ -36,9 +36,36 @@ input_boolean:
   rookalarm_test:
     name: Rookalarm test
     icon: mdi:smoke-detector-variant-alert
+  ultraman_lange_rit_di:
+    name: Lange rit dinsdag
+    icon: mdi:map-marker-distance
+  ultraman_lange_rit_do:
+    name: Lange rit donderdag
+    icon: mdi:map-marker-distance
+  ultraman_lange_rit_ma:
+    name: Lange rit maandag
+    icon: mdi:map-marker-distance
+  ultraman_lange_rit_vr:
+    name: Lange rit vrijdag
+    icon: mdi:map-marker-distance
+  ultraman_lange_rit_wo:
+    name: Lange rit woensdag
+    icon: mdi:map-marker-distance
+  ultraman_lange_rit_za:
+    name: Lange rit zaterdag
+    icon: mdi:map-marker-distance
+  ultraman_lange_rit_zo:
+    name: Lange rit zondag
+    icon: mdi:map-marker-distance
   ultraman_slim_laden:
     name: Ultraman slim laden
     icon: mdi:cash-clock
+  ultraman_zonneladen_actief:
+    name: Ultraman zonneladen actief
+    icon: mdi:solar-power
+  ultraman_zonneladen_proef:
+    name: Ultraman zonneladen proef
+    icon: mdi:test-tube
   vlag_uit_test:
     name: Vlag uit
     icon: mdi:flag

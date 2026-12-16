@@ -1,5 +1,13 @@
 # UI helpers, in configuration.yaml format.
 input_number:
+  huisverbruik_overdag:
+    name: Huisverbruik overdag
+    min: 0.0
+    max: 40.0
+    step: 0.5
+    mode: slider
+    unit_of_measurement: kWh
+    icon: mdi:home-lightning-bolt
   sneeuw_max_temperatuur:
     name: Sneeuw max temperatuur
     min: -3.0
@@ -16,6 +24,76 @@ input_number:
     mode: slider
     unit_of_measurement: '%'
     icon: mdi:snowflake-alert
+  thuisbatterij_vol_drempel:
+    name: Thuisbatterij vol drempel
+    min: 50.0
+    max: 100.0
+    step: 1.0
+    mode: slider
+    unit_of_measurement: '%'
+    icon: mdi:home-battery
+  ultraman_commandos_max:
+    name: Ultraman commando's max
+    min: 0.0
+    max: 200.0
+    step: 1.0
+    mode: slider
+    icon: mdi:counter
+  ultraman_laadlimiet:
+    name: Ultraman laadlimiet
+    min: 50.0
+    max: 100.0
+    step: 1.0
+    mode: slider
+    unit_of_measurement: '%'
+    icon: mdi:battery-charging-80
+  ultraman_lange_rit_met_zon:
+    name: Ultraman lange rit met zon
+    min: 50.0
+    max: 100.0
+    step: 1.0
+    mode: slider
+    unit_of_measurement: '%'
+    icon: mdi:weather-sunny
+  ultraman_minimum:
+    name: Ultraman minimum
+    min: 20.0
+    max: 80.0
+    step: 1.0
+    mode: slider
+    unit_of_measurement: '%'
+    icon: mdi:battery-low
+  ultraman_zon_amps:
+    name: Ultraman zon amps
+    min: 0.0
+    max: 16.0
+    step: 1.0
+    mode: slider
+    unit_of_measurement: A
+    icon: mdi:current-ac
+  ultraman_zon_drempel:
+    name: Ultraman zon drempel
+    min: 0.0
+    max: 30.0
+    step: 0.5
+    mode: slider
+    unit_of_measurement: kWh
+    icon: mdi:weather-sunny-alert
+  ultraman_zon_maximum:
+    name: Ultraman zon maximum
+    min: 50.0
+    max: 100.0
+    step: 1.0
+    mode: slider
+    unit_of_measurement: '%'
+    icon: mdi:battery-high
+  zonprognose_factor:
+    name: Zonprognose factor
+    min: 0.0
+    max: 1.5
+    step: 0.05
+    mode: slider
+    icon: mdi:multiplication
   zonwering_cube_min_hoogte:
     name: Zonwering Cube min hoogte
     min: 0.0

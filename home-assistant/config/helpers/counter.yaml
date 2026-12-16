@@ -8,6 +8,14 @@ counter:
     minimum: 0
     restore: true
     maximum: null
+  ultraman_commandos_vandaag:
+    name: Ultraman commando's vandaag
+    icon: mdi:counter
+    initial: 0
+    step: 1
+    minimum: 0
+    restore: true
+    maximum: null
   zonwering_cube_omlaag_vandaag:
     name: Zonwering Cube omlaag vandaag
     initial: 0

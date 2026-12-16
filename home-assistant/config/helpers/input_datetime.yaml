@@ -50,6 +50,11 @@ input_datetime:
     has_date: true
     has_time: true
     icon: mdi:clock-check-outline
+  ultraman_laatste_commando:
+    name: Ultraman laatste commando
+    has_date: true
+    has_time: true
+    icon: mdi:clock-outline
   zonwering_cube_laatste_beweging:
     name: Zonwering Cube laatste beweging
     has_date: true
