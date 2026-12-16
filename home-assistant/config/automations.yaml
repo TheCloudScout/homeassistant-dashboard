@@ -1918,3 +1918,121 @@
       message: '{{ ''Proef uit: gesimuleerde zonnelading vergeten'' if trigger.id
         == ''uit'' else ''Proef aan: echte zonnelading gestopt'' }}'
   mode: queued
+- id: wandpaneel_start_ha
+  alias: 'Wandpaneel: Home Assistant openen na herstart'
+  description: 'Na een herstart staat het wandpaneel op het Shelly-scherm en is de
+    Home Assistant-app dicht. Als de app van het paneel herstart (zijn entiteiten
+    zijn even onbeschikbaar) of het hele paneel opnieuw opstart (sensor.wandpaneel_uptime),
+    wacht dit 30 s tot het scherm er is. Draait de app dan korter dan 5 minuten en
+    is er nog veel geheugen vrij (90 MB of meer: de HA-app is niet open), dan tikt
+    het het apps-icoon en de Home Assistant-tegel aan, net als tools/panel_start_ha.py.
+    Verandert het relais na een tik, dan stopt het. Elke afloop komt in het logboek.'
+  triggers:
+  - trigger: state
+    entity_id: switch.wandpaneel_relais
+    from: unavailable
+    not_to:
+    - unavailable
+    - unknown
+    id: app
+  - trigger: state
+    entity_id: sensor.wandpaneel_uptime
+    not_to:
+    - unavailable
+    - unknown
+    id: boot
+  conditions: []
+  actions:
+  - delay:
+      seconds: 30
+  - action: rest_command.wandpaneel_rpc
+    data:
+      rpc: Sys.GetStatus
+    response_variable: s
+    continue_on_error: true
+  - variables:
+      vrij: '{{ ((s.content.ram_free if s is defined and s.content is mapping else
+        0) / 1048576) | round(1) }}'
+      app_s: '{{ s.content.app_uptime if s is defined and s.content is mapping else
+        -1 }}'
+  - if:
+    - condition: template
+      value_template: '{{ app_s | int(-1) >= 300 }}'
+    then:
+    - stop: de app van het paneel draait al langer dan 5 minuten
+  - if:
+    - condition: template
+      value_template: '{{ vrij | float(0) < 90 }}'
+    then:
+    - action: logbook.log
+      data:
+        name: Wandpaneel
+        entity_id: sensor.wandpaneel_uptime
+        message: '{{ ''Reageert niet na de herstart, niets getikt'' if vrij | float(0)
+          == 0 else ''Home Assistant was al open ('' ~ vrij ~ '' MB vrij), niets getikt''
+          }}'
+    - stop: HA al open of paneel onbereikbaar
+  - action: rest_command.wandpaneel_rpc
+    data:
+      rpc: Switch.GetStatus
+      query: id=0
+    response_variable: r0
+    continue_on_error: true
+  - variables:
+      relais: '{{ r0.content.output if r0 is defined and r0.content is mapping else
+        none }}'
+  - repeat:
+      for_each:
+      - naam: apps-icoon
+        query: x=383&y=1244
+      - naam: apps-icoon (nog een keer)
+        query: x=383&y=1244
+      - naam: Home Assistant-tegel
+        query: x=82&y=105
+      sequence:
+      - action: rest_command.wandpaneel_rpc
+        data:
+          rpc: Ui.Tap
+          query: '{{ repeat.item.query }}'
+        response_variable: tik
+        continue_on_error: true
+      - delay:
+          seconds: 2
+      - action: rest_command.wandpaneel_rpc
+        data:
+          rpc: Switch.GetStatus
+          query: id=0
+        response_variable: r
+        continue_on_error: true
+      - if:
+        - condition: template
+          value_template: '{{ relais is not none and r is defined and r.content is
+            mapping and r.content.output != relais }}'
+        then:
+        - action: logbook.log
+          data:
+            name: Wandpaneel
+            entity_id: sensor.wandpaneel_uptime
+            message: 'Het relais veranderde na de tik op het {{ repeat.item.naam }}.
+              Gestopt: kijk de tikposities na.'
+        - stop: relais veranderd
+  - delay:
+      seconds: 30
+  - action: rest_command.wandpaneel_rpc
+    data:
+      rpc: Sys.GetStatus
+    response_variable: s
+    continue_on_error: true
+  - variables:
+      na: '{{ ((s.content.ram_free if s is defined and s.content is mapping else 0)
+        / 1048576) | round(1) }}'
+  - action: logbook.log
+    data:
+      name: Wandpaneel
+      entity_id: sensor.wandpaneel_uptime
+      message: '{{ ''Home Assistant geopend na de herstart ('' ~ vrij ~ '' --> ''
+        ~ na ~ '' MB vrij)'' if na | float(0) > 0 and na | float(0) < vrij | float(0)
+        - 30 else ''Home Assistant ging niet open ('' ~ vrij ~ '' --> '' ~ na ~ ''
+        MB vrij). Kijk de tikposities na.'' }}'
+  mode: single
+  max_exceeded: silent

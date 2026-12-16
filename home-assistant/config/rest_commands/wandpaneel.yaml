@@ -20,3 +20,10 @@ wandpaneel_ui_config:
   url: http://<WALL_PANEL_IP>/rpc/Ui.GetConfig
   method: GET
   timeout: 5
+
+# Any RPC method over GET, the same calls as tools/panel_start_ha.py. Use with response_variable:
+# content is the method's result (Sys.GetStatus: uptime, app_uptime, ram_free, ...). query: x=383&y=1244.
+wandpaneel_rpc:
+  url: "http://<WALL_PANEL_IP>/rpc/{{ rpc }}{{ '?' ~ query if query is defined else '' }}"
+  method: GET
+  timeout: 8
