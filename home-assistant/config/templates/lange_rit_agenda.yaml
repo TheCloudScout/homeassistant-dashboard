@@ -1,6 +1,7 @@
 # Lange rit agenda (built 16 Dec 2026), design: 2026-12-16-lange-rit-agenda-design.md in Koos' HA notes.
-# script.lange_rit_agenda_bijwerken reads the next 7 days from the iCloud calendars (Koos, Partner, Gezin), chains each
-# day's timed events that have an address into a route (home, the stops in start order, home), measures the legs with
+# script.lange_rit_agenda_bijwerken reads this month and next month from the iCloud calendars (Koos, Partner, Gezin)
+# (toggles only follow today and the 6 days after it; calendar pop-up 18 Dec 2026). It chains each day's
+# timed events that have an address into a route (home, the stops in start order, home), measures the legs with
 # Waze and fires lange_rit_agenda_bijgewerkt. This sensor keeps the result between runs and restarts:
 #   state = number of long days, dagen = per day route, km, verdict and the verdict last applied to the toggle,
 #   cache = km per leg ('van || naar'), so an unchanged route is not looked up again.

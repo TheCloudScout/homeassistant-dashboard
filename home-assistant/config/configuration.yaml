@@ -41,6 +41,15 @@ template zonprognose: !include templates/zonprognose.yaml
 template ultraman_zonneladen: !include templates/ultraman_zonneladen.yaml
 template lange_rit_agenda: !include templates/lange_rit_agenda.yaml
 
+# Lange rit agenda: two months of trips in one sensor are too big for the recorder (16 KB per state).
+# Nothing there is worth a history; the sensor still restores itself after a restart.
+recorder:
+  exclude:
+    entities:
+    - sensor.lange_rit_agenda
+    event_types:
+    - lange_rit_agenda_bijgewerkt
+
 # --- Dynamic ESS laadschema (Claude, dec 2026) -------------------------------
 # Leest de 48 geplande kwartierslots rechtstreeks van de Cerbo GX MQTT-broker
 # (<PRIVATE_IP>:1883). De victron_gx-integratie toont alleen het huidige slot.

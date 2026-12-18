@@ -1130,13 +1130,13 @@ ultraman_lange_rit_herstel:
   mode: queued
 lange_rit_agenda_bijwerken:
   alias: Lange rit agenda bijwerken
-  description: 'Leest de komende 7 dagen uit de iCloud-agenda''s (Koos, Partner, Gezin).
-    Per dag: de afspraken met een adres (geen hele-dag-afspraken) op volgorde als
-    route thuis, stops, thuis; elke etappe via Waze. Een dag is een lange rit als
-    het totaal boven input_number.lange_rit_drempel ligt. Zet de lange-ritknop alleen
-    om als het oordeel van de agenda verandert, zodat een knop die je zelf omzet blijft
-    staan. Zolang input_boolean.lange_rit_agenda_proef aan staat: alleen ''Proef:
-    zou'' in het logboek.'
+  description: 'Leest deze en volgende maand uit de iCloud-agenda''s (Koos, Partner,
+    Gezin). Per dag: de afspraken met een adres (geen hele-dag-afspraken) op volgorde
+    als route thuis, stops, thuis; elke etappe via Waze. Een dag is een lange rit
+    als het totaal boven input_number.lange_rit_drempel ligt. Zet de lange-ritknoppen
+    alleen voor vandaag en de 6 dagen erna, en alleen als het oordeel van de agenda
+    verandert, zodat een knop die je zelf omzet blijft staan. Zolang input_boolean.lange_rit_agenda_proef
+    aan staat: alleen ''Proef: zou'' in het logboek.'
   icon: mdi:calendar-arrow-right
   mode: queued
   max: 2
@@ -1151,6 +1151,12 @@ lange_rit_agenda_bijwerken:
       toggles: '{%- set ns = namespace(p=[]) -%}{%- for wd in [''ma'', ''di'', ''wo'',
         ''do'', ''vr'', ''za'', ''zo''] -%}{%- set ns.p = ns.p + [[wd, states(''input_boolean.ultraman_lange_rit_''
         ~ wd)]] -%}{%- endfor -%}{{ dict(ns.p) }}'
+  - variables:
+      venster: "{%- set y = vandaag[:4] | int -%}\n{%- set m = vandaag[5:7] | int
+        + 2 -%}\n{%- set y2 = y + 1 if m > 12 else y -%}\n{%- set m2 = m - 12 if m
+        > 12 else m -%}\n{{ {'start': vandaag[:8] ~ '01', 'eind': '%04d-%02d-01' |
+        format(y2, m2),\n    'week_eind': (as_datetime(vandaag ~ 'T12:00:00') + timedelta(days=7)).date()
+        | string} }}"
   - action: calendar.get_events
     target:
       entity_id:
@@ -1158,15 +1164,15 @@ lange_rit_agenda_bijwerken:
       - calendar.partner
       - calendar.gezin
     data:
-      start_date_time: '{{ vandaag }} 00:00:00'
-      end_date_time: '{{ (as_datetime(vandaag ~ ''T12:00:00'') + timedelta(days=7)).date()
-        }} 00:00:00'
+      start_date_time: '{{ venster.start }} 00:00:00'
+      end_date_time: '{{ venster.eind }} 00:00:00'
     response_variable: agenda
   - variables:
       ritten: "{%- set wdn = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'] -%}\n{%- set
-        start = as_datetime(vandaag ~ 'T12:00:00') -%}\n{%- set ns = namespace(datums=[],
-        items=[]) -%}\n{%- for i in range(7) -%}\n  {%- set dt = start + timedelta(days=i)
-        -%}\n  {%- set ns.datums = ns.datums + [[dt.date() | string, wdn[dt.weekday()]]]
+        start = as_datetime(venster.start ~ 'T12:00:00') -%}\n{%- set ns = namespace(datums=[],
+        items=[]) -%}\n{%- for i in range(62) if ((start + timedelta(days=i)).date()
+        | string) < venster.eind -%}\n  {%- set dt = start + timedelta(days=i) -%}\n
+        \ {%- set ns.datums = ns.datums + [[dt.date() | string, wdn[dt.weekday()]]]
         -%}\n{%- endfor -%}\n{%- set geldig = ns.datums | map(attribute='0') | list
         -%}\n{%- for cal, v in agenda.items() -%}\n  {%- for e in v.events -%}\n    {%-
         set s = e.start | string -%}\n    {%- set adres = (e.location | default('',
@@ -1181,14 +1187,17 @@ lange_rit_agenda_bijwerken:
         'titel': it[1], 'adres': it[2], 'agenda': it[3]}] -%}\n    {%- if it[2] !=
         r.route[-1] -%}{%- set r.route = r.route + [it[2]] -%}{%- endif -%}\n  {%-
         endfor -%}\n  {%- set route = r.route + ['thuis'] if r.route | count > 1 else
-        [] -%}\n  {%- for i in range([route | count - 1, 0] | max) -%}\n    {%- set
-        been = [route[i], route[i + 1]] -%}\n    {%- if been not in out.benen -%}{%-
-        set out.benen = out.benen + [been] -%}{%- endif -%}\n  {%- endfor -%}\n  {%-
-        for stop in route[1:-1] if ['thuis', stop] not in out.benen -%}\n    {%- set
-        out.benen = out.benen + [['thuis', stop]] -%}\n  {%- endfor -%}\n  {%- set
-        out.dagen = out.dagen + [[d[0], {'wd': d[1], 'ritten': r.ritten, 'route':
-        route}]] -%}\n{%- endfor -%}\n{{ {'dagen': dict(out.dagen), 'benen': out.benen}
-        }}"
+        [] -%}\n  {%- set out.dagen = out.dagen + [[d[0], {'wd': d[1], 'ritten': r.ritten,
+        'route': route}]] -%}\n{%- endfor -%}\n{%- for fase in ['week', 'later', 'eerder']
+        -%}\n  {%- for d, x in out.dagen -%}\n    {%- set f = 'eerder' if d < vandaag
+        else 'later' if d >= venster.week_eind else 'week' -%}\n    {%- if f == fase
+        -%}\n      {%- set route = x.route -%}\n      {%- for i in range([route |
+        count - 1, 0] | max) -%}\n        {%- set been = [route[i], route[i + 1]]
+        -%}\n        {%- if been not in out.benen -%}{%- set out.benen = out.benen
+        + [been] -%}{%- endif -%}\n      {%- endfor -%}\n      {%- for stop in route[1:-1]
+        if ['thuis', stop] not in out.benen -%}\n        {%- set out.benen = out.benen
+        + [['thuis', stop]] -%}\n      {%- endfor -%}\n    {%- endif -%}\n  {%- endfor
+        -%}\n{%- endfor -%}\n{{ {'dagen': dict(out.dagen), 'benen': out.benen} }}"
   - variables:
       benen: '{{ ritten.benen }}'
       cache_oud: '{{ cache_oud }}'
@@ -1256,22 +1265,25 @@ lange_rit_agenda_bijwerken:
         (NL|Nederland|Netherlands)$', '') | trim -%}\n      {%- if plaats and plaats
         not in p.l -%}{%- set p.l = p.l + [plaats] -%}{%- endif -%}\n    {%- endif
         -%}\n  {%- endfor -%}\n  {%- set prev = vorige.get(d) or {} -%}\n  {%- set
-        staat = toggles.get(x.wd) == 'on' -%}\n  {%- if proef -%}\n    {%- set toegepast
-        = none -%}\n    {%- if prev.get('lang') != lang and lang != staat -%}\n      {%-
+        staat = toggles.get(x.wd) == 'on' -%}\n  {%- set in_week = vandaag <= d <
+        venster.week_eind -%}\n  {%- if proef -%}\n    {%- set toegepast = none -%}\n
+        \   {%- if in_week and prev.get('lang') != lang and lang != staat -%}\n      {%-
         set o.logs = o.logs + ['Proef: zou lange rit ' ~ naam[x.wd] ~ ' ' ~ dt.day
         ~ ' ' ~ maand[dt.month - 1] ~ (' aanzetten' if lang else ' uitzetten') ~ '
-        (' ~ reden ~ ')'] -%}\n    {%- endif -%}\n  {%- elif prev.get('toegepast')
+        (' ~ reden ~ ')'] -%}\n    {%- endif -%}\n  {%- elif not in_week -%}\n    {%-
+        set toegepast = prev.get('toegepast') -%}\n  {%- elif prev.get('toegepast')
         is none or prev.get('toegepast') != lang -%}\n    {%- set toegepast = lang
         -%}\n    {%- set o.acties = o.acties + [[x.wd, lang, 'Lange rit ' ~ naam[x.wd]
         ~ ' ' ~ dt.day ~ ' ' ~ maand[dt.month - 1] ~ (' aan' if lang else ' uit')
         ~ ' (' ~ reden ~ ')', lang != staat]] -%}\n  {%- else -%}\n    {%- set toegepast
         = prev.get('toegepast') -%}\n  {%- endif -%}\n  {%- set o.aantal = o.aantal
-        + (1 if lang else 0) -%}\n  {%- set o.onbekend = o.onbekend + k.onbekend -%}\n
-        \ {%- set o.dagen = o.dagen + [[d, {'wd': x.wd, 'label': label, 'dag': dagtekst,
-        'plaatsen': p.l, 'km': km, 'lang': lang, 'onbekend': k.onbekend, 'verdacht':
-        k.verdacht, 'toegepast': toegepast, 'reden': reden, 'ritten': x.ritten}]]
-        -%}\n{%- endfor -%}\n{{ {'dagen': dict(o.dagen), 'acties': o.acties, 'logs':
-        o.logs, 'aantal': o.aantal, 'onbekend': o.onbekend} }}"
+        + (1 if lang and in_week else 0) -%}\n  {%- set o.onbekend = o.onbekend +
+        (k.onbekend if in_week else 0) -%}\n  {%- set o.dagen = o.dagen + [[d, {'wd':
+        x.wd, 'label': label, 'dag': dagtekst, 'plaatsen': p.l, 'km': km, 'lang':
+        lang, 'onbekend': k.onbekend, 'verdacht': k.verdacht, 'toegepast': toegepast,
+        'reden': reden, 'ritten': x.ritten}]] -%}\n{%- endfor -%}\n{{ {'dagen': dict(o.dagen),
+        'acties': o.acties, 'logs': o.logs, 'aantal': o.aantal, 'onbekend': o.onbekend}
+        }}"
   - if:
     - condition: template
       value_template: '{{ not proef }}'
