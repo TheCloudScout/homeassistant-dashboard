@@ -3964,3 +3964,135 @@ class HouseArmButtonCard extends HTMLElement {
 }
 
 if (!customElements.get('house-arm-button-card')) customElements.define('house-arm-button-card', HouseArmButtonCard);
+
+// The long drives from sensor.lange_rit_agenda (script.lange_rit_agenda_bijwerken) as two month calendars: this month
+// and next month, stacked, Monday to Sunday. A long-drive day is filled blue with its towns and km; days of the
+// neighbouring months fill out the first and last week in grey, without trips. Built for the 'agenda' pop-up.
+class HouseTripCalendarCard extends HTMLElement {
+  static MONTHS = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september',
+                   'oktober', 'november', 'december'];
+  static DOW = ['M', 'D', 'W', 'D', 'V', 'Z', 'Z'];
+
+  // Tests replace this to set the clock.
+  static today() { return new Date(); }
+
+  // The browser's local date, never toISOString(): that is yesterday between 00:00 and 01:00 in winter.
+  static key(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  // Full Monday-to-Sunday weeks covering the month (month0: 0 = January).
+  static weeks(year, month0) {
+    const first = new Date(year, month0, 1, 12);
+    const d = new Date(first);
+    d.setDate(1 - (first.getDay() + 6) % 7);
+    const weeks = [];
+    while (weeks.length === 0 || (d.getMonth() === month0 && d.getFullYear() === year)) {
+      const week = [];
+      for (let i = 0; i < 7; i++) {
+        week.push({key: HouseTripCalendarCard.key(d), day: d.getDate(), inMonth: d.getMonth() === month0});
+        d.setDate(d.getDate() + 1);
+      }
+      weeks.push(week);
+    }
+    return weeks;
+  }
+
+  constructor() {
+    super();
+    this.attachShadow({mode: 'open'});
+    this.shadowRoot.innerHTML = '<style>' +
+      ':host{display:block}ha-card{padding:12px 12px 10px;box-sizing:border-box}' +
+      '.month+.month{margin-top:18px}' +
+      '.title{font-size:17px;font-weight:500;text-align:center;margin:2px 0 8px;color:var(--primary-text-color)}' +
+      '.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}' +
+      '.dow{text-align:center;font-size:13px;font-weight:600;color:var(--primary-text-color);padding-bottom:2px}' +
+      '.dow.we{color:var(--secondary-text-color)}' +
+      '.cell{position:relative;min-height:62px;box-sizing:border-box;border-radius:8px;padding:4px 5px;display:flex;' +
+      'flex-direction:column;overflow:hidden;border:1.5px solid transparent;color:var(--primary-text-color)}' +
+      '.cell.we{background:rgba(127,127,127,.08)}' +
+      '.cell.out{background:rgba(127,127,127,.16);color:var(--secondary-text-color)}' +
+      '.cell.past{opacity:.55}' +
+      '.cell.lang{background:rgba(66,165,245,.32);border-color:rgba(66,165,245,.75)}' +
+      '.cell.today{border-color:var(--primary-text-color)}' +
+      '.num{font-size:13px;font-weight:600;line-height:16px}' +
+      '.towns{font-size:10.5px;line-height:13px;margin-top:2px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;' +
+      '-webkit-line-clamp:2;overflow-wrap:anywhere}' +
+      '.km{font-size:10.5px;line-height:13px;font-weight:600;margin-top:auto;white-space:nowrap}' +
+      '.warn{position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:#ff9800}' +
+      '.foot{display:flex;align-items:center;justify-content:space-between;margin-top:10px;font-size:13px;color:var(--secondary-text-color)}' +
+      'button.refresh{display:flex;align-items:center;gap:6px;background:none;border:1px solid rgba(127,127,127,.4);' +
+      'border-radius:18px;padding:6px 12px;color:var(--primary-text-color);font:inherit;cursor:pointer}' +
+      'button.refresh ha-icon{--mdc-icon-size:18px}button.refresh.busy{opacity:.5}' +
+      '</style><ha-card><div class="months"></div><div class="foot"><span class="updated"></span>' +
+      '<button class="refresh"><ha-icon icon="mdi:refresh"></ha-icon>Verversen</button></div></ha-card>';
+    this.el = {months: this.shadowRoot.querySelector('.months'), updated: this.shadowRoot.querySelector('.updated'),
+               refresh: this.shadowRoot.querySelector('button.refresh')};
+    this.el.refresh.addEventListener('click', () => this.refresh());
+  }
+
+  setConfig(config) {
+    if (!ENTITY_ID.test(config?.entity ?? '')) throw new Error('Set the sensor, e.g. sensor.lange_rit_agenda.');
+    this.config = config;
+    this.renderKey = undefined;
+    this.render();
+  }
+
+  set hass(hass) {
+    this.hass_ = hass;
+    this.render();
+  }
+
+  refresh() {
+    this.el.refresh.classList.add('busy');
+    Promise.resolve(this.hass_?.callService('script', 'lange_rit_agenda_bijwerken', {}))
+      .catch(() => {})
+      .finally(() => setTimeout(() => this.el.refresh.classList.remove('busy'), 1500));
+  }
+
+  render() {
+    if (!this.config || !this.hass_) return;
+    const C = HouseTripCalendarCard;
+    const now = C.today();
+    const today = C.key(now);
+    const state = this.hass_.states?.[this.config.entity];
+    // Popup cards live for days: the date is part of the key, so 'today' and the months follow the clock.
+    const renderKey = `${today}|${state?.last_updated ?? ''}`;
+    if (renderKey === this.renderKey) return;
+    this.renderKey = renderKey;
+    const dagen = state?.attributes?.dagen ?? {};
+    const esc = HouseWeatherCard.esc;
+    let html = '';
+    for (const offset of [0, 1]) {
+      const m = new Date(now.getFullYear(), now.getMonth() + offset, 1, 12);
+      html += `<div class="month"><div class="title">${C.MONTHS[m.getMonth()]} ${m.getFullYear()}</div><div class="grid">`;
+      html += C.DOW.map((l, i) => `<div class="dow${i >= 5 ? ' we' : ''}">${l}</div>`).join('');
+      for (const week of C.weeks(m.getFullYear(), m.getMonth())) {
+        week.forEach((d, i) => {
+          const v = d.inMonth ? dagen[d.key] : undefined;
+          const cls = ['cell', i >= 5 && 'we', !d.inMonth && 'out', d.key < today && 'past', d.key === today && 'today', v?.lang && 'lang'];
+          let inner = `<span class="num">${d.day}</span>`;
+          if (v?.lang) {
+            const towns = (v.plaatsen ?? []).join(', ');
+            if (towns) inner += `<span class="towns">${esc(towns)}</span>`;
+            inner += `<span class="km">${esc(v.km)} km${v.verdacht ? '?' : ''}</span>`;
+          }
+          if (v?.onbekend > 0) inner += '<span class="warn"></span>';
+          html += `<div class="${cls.filter(Boolean).join(' ')}" data-date="${d.key}">${inner}</div>`;
+        });
+      }
+      html += '</div></div>';
+    }
+    this.el.months.innerHTML = html;
+    // Without a date an old update would look like today's: if the runs stop, the panel must show it.
+    const t = state?.attributes?.bijgewerkt ? new Date(state.attributes.bijgewerkt) : null;
+    const day = t && C.key(t) !== today ? `${t.getDate()} ${C.MONTHS[t.getMonth()].slice(0, 3).replace('maa', 'mrt')} ` : '';
+    this.el.updated.textContent = t && !isNaN(t) && Object.keys(dagen).length
+      ? `Bijgewerkt ${day}${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`
+      : 'Nog niet bijgewerkt';
+  }
+
+  getCardSize() { return 12; }
+}
+
+if (!customElements.get('house-trip-calendar-card')) customElements.define('house-trip-calendar-card', HouseTripCalendarCard);

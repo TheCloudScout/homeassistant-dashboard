@@ -94,6 +94,7 @@ What they taught me, measured on the panel itself in December 2026:
 - `custom:house-rain-card`: the Buienradar two-hour rain graph, from the Scrape sensor, with the forecast text from `text_entity`.
 - `custom:house-radar-card`: the animated Buienradar radar image, cropped and refreshed every `refresh` seconds.
 - `custom:house-daylight-card`: wraps an ApexCharts chart (`card`) and sets its time window from sunrise to just after sunset, so a winter day isn't two thirds night. `margin` widens the window in minutes, `refresh` limits redraws to once per that many seconds.
+- `custom:house-trip-calendar-card`: this month and next month as calendars, Monday to Sunday, from the `entity` `sensor.lange_rit_agenda`. Long drives are filled blue with their towns and km (a '?' after the km when a leg looks too long, an orange dot when an address wasn't found). The button underneath runs `script.lange_rit_agenda_bijwerken`. Built for the `agenda` pop-up.
 
 ## The standalone player
 
