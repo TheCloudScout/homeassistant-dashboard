@@ -3298,6 +3298,103 @@ class HouseDaylightCard extends HTMLElement {
 
 if (!customElements.get('house-daylight-card')) customElements.define('house-daylight-card', HouseDaylightCard);
 
+// A chart with a second figure in its top right corner, in the style of the chart's own header (label on the title's
+// line, a big value, a small note). `card` is the chart's configuration (house-daylight-card is fine too), `corner` a
+// Home Assistant template that gives a dict: {'label': .., 'value': .., 'unit': .., 'note': .., 'color': ..}.
+// It draws the corner itself, over the chart. Styling the chart's own header with card-mod showed nothing whenever
+// card-mod loaded after the chart, and depended on the chart card's internals.
+class HouseCornerCard extends HTMLElement {
+  constructor() {
+    super();
+    // A card that loads later (apexcharts-card) asks for a rebuild: do that here, not the whole section.
+    this.addEventListener('ll-rebuild', event => {
+      if (event.target === this) return;
+      event.stopPropagation();
+      this.build();
+    });
+  }
+
+  setConfig(config) {
+    if (!config?.card || typeof config.card !== 'object' || !config.card.type) throw new Error('card must be a card configuration with a type.');
+    if (typeof config.corner !== 'string') throw new Error('corner must be a template.');
+    this.config_ = config;
+    this.unsubscribe();
+    if (this.hass_) { this.build(); this.subscribe(); }
+  }
+
+  set hass(hass) {
+    const first = !this.hass_;
+    this.hass_ = hass;
+    if (this.card_) this.card_.hass = hass;
+    if (first && this.config_) this.build();
+    this.subscribe();
+  }
+
+  set layout(layout) { this.layout_ = layout; if (this.card_) this.card_.layout = layout; }
+  get layout() { return this.layout_; }
+
+  connectedCallback() {
+    this.style.cssText = 'display: block; position: relative; height: 100%;';
+    this.subscribe();
+  }
+
+  disconnectedCallback() { this.unsubscribe(); }
+
+  subscribe() {
+    if (this.stop_ || !this.isConnected || !this.hass_ || !this.config_) return;
+    const stop = this.stop_ = this.hass_.connection.subscribeMessage(
+      message => { if (this.stop_ === stop && message.result && typeof message.result === 'object') this.draw(message.result); },
+      {type: 'render_template', template: this.config_.corner});
+    // A refused subscription is tried again with the next state update.
+    stop.catch(() => { if (this.stop_ === stop) this.stop_ = undefined; });
+  }
+
+  unsubscribe() {
+    const stop = this.stop_;
+    this.stop_ = undefined;
+    stop?.then(end => end()).catch(() => {});
+  }
+
+  draw({label, value, unit, note, color}) {
+    if (!this.corner_) {
+      this.corner_ = document.createElement('div');
+      this.corner_.style.cssText = 'position: absolute; top: 9px; right: 17px; z-index: 1; text-align: right; pointer-events: none; white-space: nowrap;';
+      const line = css => { const el = document.createElement('div'); el.style.cssText = css; this.corner_.append(el); return el; };
+      this.label_ = line('font-size: var(--ha-heading-card-title-font-size, var(--ha-font-size-l, 16px)); font-weight: var(--ha-heading-card-title-font-weight, var(--ha-font-weight-normal, 400)); letter-spacing: 0.1px; line-height: var(--ha-heading-card-title-line-height, var(--ha-line-height-normal, 1.6)); padding-bottom: 5px; color: var(--ha-heading-card-title-color, var(--primary-text-color));');
+      const row = line('color: var(--primary-text-color);');
+      this.value_ = document.createElement('span');
+      this.value_.style.cssText = 'font-size: 1.8em; font-weight: 500;';
+      this.unit_ = document.createElement('span');
+      this.unit_.style.cssText = 'opacity: 0.8;';
+      row.append(this.value_, this.unit_);
+      this.note_ = line('font-size: 0.8em; font-weight: 300; color: var(--primary-text-color);');
+      this.append(this.corner_);
+    }
+    this.label_.textContent = label ?? '';
+    this.value_.textContent = value ?? '';
+    this.value_.style.color = color ?? '';
+    this.unit_.textContent = unit ?? '';
+    this.note_.textContent = note ?? '';
+  }
+
+  async build() {
+    const config = this.config_;
+    let helpers;
+    try { helpers = await window.loadCardHelpers?.(); } catch { helpers = undefined; }
+    if (!helpers || config !== this.config_) return;
+    const card = helpers.createCardElement(config.card);
+    if (this.layout_ !== undefined) card.layout = this.layout_;
+    card.hass = this.hass_;
+    if (this.card_) this.card_.replaceWith(card); else this.prepend(card);
+    this.card_ = card;
+  }
+
+  getCardSize() { return this.card_?.getCardSize?.() ?? 4; }
+  getGridOptions() { return this.card_?.getGridOptions?.() ?? {columns: 'full'}; }
+}
+
+if (!customElements.get('house-corner-card')) customElements.define('house-corner-card', HouseCornerCard);
+
 // One room on the heating page: its climate devices side by side, each with an icon, a name, the state and big
 // - and + buttons for the target (the wall panel is a touch screen). A tap on the name opens HA's own dialog.
 // A device with `on_mode` (an air conditioner, an infrared panel) is switched with its icon: off, or on in that mode.

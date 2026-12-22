@@ -1,0 +1,226 @@
+# Stroomprijs gemiddeld (built 22 Dec 2026 for the price counter under 'Dynamic ESS' on Huis): average electricity prices
+# (all-in, EUR/kWh) over seven choices, picked with input_select.stroomprijs_gemiddelde. The attribute names are the
+# options in lower case with underscores. Each holds:
+#   prijs      what the Zonneplan price comes down to without battery and solar panels (none without data)
+#                sinds_start, 24_uur, 365_dagen, dit_jaar, vorige_maand_markt   plain average of the hourly prices
+#                vorige_maand_huis   each hour's price weighted by what the house used then, without the car
+#                vorige_maand_auto   the same for the car charger
+#   werkelijk  what a used kWh really cost, with battery and solar (house and car together, or only the house or the car)
+#   tekst      what it covers
+# 'werkelijk' comes from sensor.stroom_kostprijs, a ledger that books every hour once:
+#   - solar is free; export is taken from solar first, the rest from the battery
+#   - grid energy that doesn't go to the house or the car goes into the battery, at the price of that hour. A discharge
+#     takes the same share of the battery's cost as of its contents, so losses are paid by what comes out
+#   - within an hour the house and the car get the same mix of grid, solar and battery
+#   - what exported energy earns is not counted, but the cost of exported battery energy leaves with it
+# Attributes: maanden {yyyy-mm: [house kWh, EUR without battery and solar, real EUR, the same three for the car]},
+# dagen {yyyy-mm-dd: [kWh, real EUR]} (a year), uren [[start, kWh, real EUR]] (24 hours), accu_eur, tot (booked up to).
+# Source: long-term statistics, so nothing is lost in a restart; without its attributes the ledger rebuilds itself from
+# 28 Nov 2026 (first Zonneplan prices). The battery and the car charger's meter start on 3 Dec 2026: before that the car
+# counts as house. Runs at :12, once the statistics of the past hour are in.
+- triggers:
+    - trigger: time_pattern
+      minutes: 12
+    - trigger: homeassistant
+      event: start
+    - trigger: event
+      event_type: event_template_reloaded
+  actions:
+    - action: recorder.get_statistics
+      data:
+        start_time: "2026-11-28T00:00:00+01:00"
+        statistic_ids: sensor.zonneplan_current_quarter_hourly_electricity_tariff
+        period: day
+        types: mean
+      response_variable: per_dag
+    - action: recorder.get_statistics
+      data:
+        start_time: "{{ (now().replace(minute=0, second=0, microsecond=0) - timedelta(hours=24)).isoformat() }}"
+        statistic_ids: sensor.zonneplan_current_quarter_hourly_electricity_tariff
+        period: hour
+        types: mean
+      response_variable: per_uur
+    - action: recorder.get_statistics
+      data:
+        start_time: "{{ (today_at().replace(day=1) - timedelta(days=1)).replace(day=1).isoformat() }}"
+        end_time: "{{ today_at().replace(day=1).isoformat() }}"
+        statistic_ids: sensor.zonneplan_current_quarter_hourly_electricity_tariff
+        period: hour
+        types: mean
+      response_variable: vorige_maand
+    - action: recorder.get_statistics
+      data:
+        start_time: "{{ as_datetime(state_attr('sensor.stroom_kostprijs', 'tot') or '2026-11-28T21:00:00+00:00').isoformat() }}"
+        end_time: "{{ now().replace(minute=0, second=0, microsecond=0).isoformat() }}"
+        statistic_ids:
+          - sensor.zonneplan_current_quarter_hourly_electricity_tariff
+          - sensor.thuisbatterij_laadtoestand
+          - sensor.electricity_meter_energy_consumption_tarif_1
+          - sensor.electricity_meter_energy_consumption_tarif_2
+          - sensor.electricity_meter_energy_production_tarif_1
+          - sensor.electricity_meter_energy_production_tarif_2
+          - sensor.inverter_goodwe_energy
+          - sensor.laadpaal_total_energy
+          - sensor.thuisbatterij_energie_geladen
+          - sensor.thuisbatterij_energie_ontladen
+          - sensor.rs_48_6000_100_l1_solar_to_ac_out
+          - sensor.rs_48_6000_100_l2_solar_to_ac_out
+          - sensor.rs_48_6000_100_l3_solar_to_ac_out
+          - sensor.rs_48_6000_100_l1_solar_to_ac_in_1
+          - sensor.rs_48_6000_100_l2_solar_to_ac_in_1
+          - sensor.rs_48_6000_100_l3_solar_to_ac_in_1
+          - sensor.rs_48_6000_100_l1_inverter_to_ac_out
+          - sensor.rs_48_6000_100_l2_inverter_to_ac_out
+          - sensor.rs_48_6000_100_l3_inverter_to_ac_out
+          - sensor.rs_48_6000_100_l1_ac_in_1_to_ac_out
+          - sensor.rs_48_6000_100_l2_ac_in_1_to_ac_out
+          - sensor.rs_48_6000_100_l3_ac_in_1_to_ac_out
+        period: hour
+        types:
+          - mean
+          - change
+        units:
+          energy: kWh
+      response_variable: nieuw
+    - variables:
+        boek: >-
+          {%- set me = 'sensor.stroom_kostprijs' -%}
+          {%- set groep = {'imp': ['sensor.electricity_meter_energy_consumption_tarif_1', 'sensor.electricity_meter_energy_consumption_tarif_2'],
+            'exp': ['sensor.electricity_meter_energy_production_tarif_1', 'sensor.electricity_meter_energy_production_tarif_2'],
+            'oud': ['sensor.inverter_goodwe_energy'],
+            'auto': ['sensor.laadpaal_total_energy'],
+            'bin': ['sensor.thuisbatterij_energie_geladen'],
+            'bout': ['sensor.thuisbatterij_energie_ontladen'],
+            'zon_huis': ['sensor.rs_48_6000_100_l1_solar_to_ac_out', 'sensor.rs_48_6000_100_l2_solar_to_ac_out', 'sensor.rs_48_6000_100_l3_solar_to_ac_out'],
+            'zon_net': ['sensor.rs_48_6000_100_l1_solar_to_ac_in_1', 'sensor.rs_48_6000_100_l2_solar_to_ac_in_1', 'sensor.rs_48_6000_100_l3_solar_to_ac_in_1'],
+            'accu_huis': ['sensor.rs_48_6000_100_l1_inverter_to_ac_out', 'sensor.rs_48_6000_100_l2_inverter_to_ac_out', 'sensor.rs_48_6000_100_l3_inverter_to_ac_out'],
+            'net_huis': ['sensor.rs_48_6000_100_l1_ac_in_1_to_ac_out', 'sensor.rs_48_6000_100_l2_ac_in_1_to_ac_out', 'sensor.rs_48_6000_100_l3_ac_in_1_to_ac_out']} -%}
+          {%- set s = nieuw.statistics -%}
+          {%- set m = namespace(v={}) -%}
+          {%- for naam, ids in groep.items() -%}
+            {%- set kaarten = namespace(l=[]) -%}
+            {%- for i in ids if s.get(i) -%}
+              {%- set kaarten.l = kaarten.l + [dict(zip(s[i] | map(attribute='start') | list, s[i] | map(attribute='change') | list))] -%}
+            {%- endfor -%}
+            {%- set m.v = dict(m.v, **{naam: kaarten.l}) -%}
+          {%- endfor -%}
+          {%- set q = s.get("sensor.zonneplan_current_quarter_hourly_electricity_tariff", []) -%}
+          {%- set prijs = dict(zip(q | map(attribute='start') | list, q | map(attribute='mean') | list)) -%}
+          {%- set c = s.get("sensor.thuisbatterij_laadtoestand", []) -%}
+          {%- set soc = dict(zip(c | map(attribute='start') | list, c | map(attribute='mean') | list)) -%}
+          {%- set n = namespace(tot=state_attr(me, 'tot'), accu=state_attr(me, 'accu_eur'), maanden=state_attr(me, 'maanden') or {},
+                dagen=state_attr(me, 'dagen') or {}, uren=state_attr(me, 'uren') or [], d={}, p=none) -%}
+          {%- for uur in s.get("sensor.electricity_meter_energy_consumption_tarif_1", []) | map(attribute='start') -%}
+            {%- set n.p = prijs.get(uur) if prijs.get(uur) is number else n.p if n.p is number else states("sensor.zonneplan_current_quarter_hourly_electricity_tariff") | float(0) -%}
+            {%- set n.d = {} -%}
+            {%- for naam, kaarten in m.v.items() -%}
+              {%- set som = namespace(x=0) -%}
+              {%- for k in kaarten -%}{%- set som.x = som.x + (k.get(uur) or 0) -%}{%- endfor -%}
+              {%- set n.d = dict(n.d, **{naam: [som.x, 0] | max}) -%}
+            {%- endfor -%}
+            {%- set d = n.d -%}
+            {%- set inhoud = soc.get(uur) -%}
+            {%- set victron = inhoud is number and d.net_huis + d.accu_huis + d.zon_huis > 0 -%}
+            {#- What was used. Before the Victrons: grid + old panels - export. -#}
+            {%- set zon = d.zon_huis + d.zon_net if victron else d.oud -%}
+            {%- set gebruik = d.zon_huis + d.accu_huis + d.net_huis if victron else d.imp + zon - d.exp -%}
+            {%- set gebruik = [gebruik, d.auto, 0.001] | max -%}
+            {%- set zon_weg = [d.exp, zon] | min -%}
+            {%- set accu_uit = d.bout * 0.95 if victron else 0 -%}
+            {%- set accu_weg = [d.exp - zon_weg, accu_uit] | min -%}
+            {%- set net_direct = [[gebruik - (zon - zon_weg) - (accu_uit - accu_weg), 0] | max, d.imp] | min if victron else d.imp -%}
+            {#- The battery's cost: what it held at the start counts at that hour's price. -#}
+            {%- if n.accu is not number and victron -%}{%- set n.accu = inhoud / 100 * 32 * n.p -%}{%- endif -%}
+            {%- set accu = (n.accu or 0) + (d.imp - net_direct) * n.p -%}
+            {%- set eruit = accu * ([d.bout / (inhoud / 100 * 32 + d.bout / 2), 1] | min) if victron and d.bout > 0 else 0 -%}
+            {%- if victron -%}{%- set n.accu = accu - eruit -%}{%- endif -%}
+            {%- set echt = net_direct * n.p + (eruit * (accu_uit - accu_weg) / accu_uit if accu_uit > 0 else 0) -%}
+            {%- set deel = d.auto / gebruik -%}
+            {%- set t = as_local(as_datetime(uur)) -%}
+            {%- set mk = t.strftime('%Y-%m') -%}{%- set dk = t.strftime('%Y-%m-%d') -%}
+            {%- set mo = n.maanden.get(mk, [0, 0, 0, 0, 0, 0]) -%}{%- set da = n.dagen.get(dk, [0, 0]) -%}
+            {%- set huis = gebruik - d.auto -%}
+            {%- set n.maanden = dict(n.maanden, **{mk: [(mo[0] + huis) | round(4), (mo[1] + huis * n.p) | round(4), (mo[2] + echt * (1 - deel)) | round(4),
+                  (mo[3] + d.auto) | round(4), (mo[4] + d.auto * n.p) | round(4), (mo[5] + echt * deel) | round(4)]}) -%}
+            {%- set n.dagen = dict(n.dagen, **{dk: [(da[0] + gebruik) | round(3), (da[1] + echt) | round(3)]}) -%}
+            {%- set n.uren = (n.uren + [[uur, gebruik | round(3), echt | round(4)]])[-24:] -%}
+            {%- set n.tot = (as_datetime(uur) + timedelta(hours=1)).isoformat() -%}
+          {%- endfor -%}
+          {%- set grens = (today_at() - timedelta(days=366)).strftime('%Y-%m-%d') -%}
+          {{ {'tot': n.tot, 'accu_eur': n.accu | round(4) if n.accu is number else none, 'maanden': n.maanden,
+              'dagen': dict(n.dagen.items() | selectattr(0, 'ge', grens) | list), 'uren': n.uren} }}
+        gem: >-
+          {%- set q = "sensor.zonneplan_current_quarter_hourly_electricity_tariff" -%}
+          {%- set maanden = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'] -%}
+          {%- set vandaag = today_at() -%}
+          {%- set begin = as_datetime('2026-11-28T00:00:00+01:00') -%}
+          {%- set ns = namespace(uit={}) -%}
+          {%- set jaargrens = (vandaag - timedelta(days=365)).strftime('%Y-%m-%d') -%}
+          {%- set gisteren = now() - timedelta(hours=25) -%}
+          {%- set echt = namespace(v={}) -%}
+          {%- for naam, rij in [
+                ('sinds_start', boek.maanden.values() | list),
+                ('dit_jaar', boek.maanden.items() | selectattr(0, 'ge', vandaag.year ~ '-01') | map(attribute=1) | list)] -%}
+            {%- set k = (rij | map(attribute=0) | sum) + (rij | map(attribute=3) | sum) -%}
+            {%- set e = (rij | map(attribute=2) | sum) + (rij | map(attribute=5) | sum) -%}
+            {%- set echt.v = dict(echt.v, **{naam: (e / k) | round(4) if k > 0 else none}) -%}
+          {%- endfor -%}
+          {%- set r = boek.dagen.items() | selectattr(0, 'ge', jaargrens) | map(attribute=1) | list -%}
+          {%- set k = r | map(attribute=0) | sum -%}
+          {%- set echt.v = dict(echt.v, **{'365_dagen': ((r | map(attribute=1) | sum) / k) | round(4) if k > 0 else none}) -%}
+          {%- set r = namespace(k=0, e=0) -%}
+          {%- for u in boek.uren if as_datetime(u[0]) >= gisteren -%}{%- set r.k = r.k + u[1] -%}{%- set r.e = r.e + u[2] -%}{%- endfor -%}
+          {%- set echt.v = dict(echt.v, **{'24_uur': (r.e / r.k) | round(4) if r.k > 0 else none}) -%}
+          {#- Plain averages from the daily means. The first day has 2 hours of prices, today only the hours so far. -#}
+          {%- for naam, van, tekst in [('sinds_start', begin, 'sinds start'), ('365_dagen', vandaag - timedelta(days=365), 'laatste 365 dagen'),
+                ('dit_jaar', vandaag.replace(month=1, day=1), 'dit jaar')] -%}
+            {%- set t = namespace(som=0, n=0) -%}
+            {%- for r in per_dag.statistics.get(q, []) if r.mean is number and as_datetime(r.start) >= van -%}
+              {%- set d = as_local(as_datetime(r.start)).date() -%}
+              {%- set uren = 2 if d == begin.date() else [now().hour, 1] | max if d == vandaag.date() else 24 -%}
+              {%- set t.som = t.som + r.mean * uren -%}{%- set t.n = t.n + uren -%}
+            {%- endfor -%}
+            {%- set ns.uit = dict(ns.uit, **{naam: {'prijs': (t.som / t.n) | round(4) if t.n else none, 'werkelijk': echt.v[naam], 'tekst': tekst}}) -%}
+          {%- endfor -%}
+          {%- set u = per_uur.statistics.get(q, []) | map(attribute='mean') | select('number') | list -%}
+          {%- set ns.uit = dict(ns.uit, **{'24_uur': {'prijs': (u | average) | round(4) if u else none, 'werkelijk': echt.v['24_uur'], 'tekst': 'laatste 24 uur'}}) -%}
+          {#- The previous calendar month. -#}
+          {%- set eerste = (vandaag.replace(day=1) - timedelta(days=1)).replace(day=1) -%}
+          {%- set maand = maanden[eerste.month - 1] ~ ' ' ~ eerste.year -%}
+          {%- set mk = vorige_maand.statistics.get(q, []) | map(attribute='mean') | select('number') | list -%}
+          {%- set b = boek.maanden.get(eerste.strftime('%Y-%m'), [0, 0, 0, 0, 0, 0]) -%}
+          {%- set ns.uit = dict(ns.uit, **{
+                'vorige_maand_markt': {'prijs': (mk | average) | round(4) if mk else none,
+                  'werkelijk': ((b[2] + b[5]) / (b[0] + b[3])) | round(4) if b[0] + b[3] > 0 else none, 'tekst': maand},
+                'vorige_maand_huis': {'prijs': (b[1] / b[0]) | round(4) if b[0] > 0 else none, 'werkelijk': (b[2] / b[0]) | round(4) if b[0] > 0 else none,
+                  'tekst': maand ~ ', ' ~ b[0] | round(0) | int ~ ' kWh'},
+                'vorige_maand_auto': {'prijs': (b[4] / b[3]) | round(4) if b[3] > 0 else none, 'werkelijk': (b[5] / b[3]) | round(4) if b[3] > 0 else none,
+                  'tekst': maand ~ (', ' ~ b[3] | round(0) | int ~ ' kWh' if b[3] > 0 else ', niet gemeten')}}) -%}
+          {{ ns.uit }}
+  sensor:
+    - name: Stroomprijs gemiddeld
+      unique_id: stroomprijs_gemiddeld
+      icon: mdi:cash-clock
+      unit_of_measurement: €/kWh
+      state: "{{ gem.sinds_start.prijs }}"
+      availability: "{{ gem.sinds_start.prijs is number }}"
+      attributes:
+        sinds_start: "{{ gem.sinds_start }}"
+        24_uur: "{{ gem['24_uur'] }}"
+        365_dagen: "{{ gem['365_dagen'] }}"
+        dit_jaar: "{{ gem.dit_jaar }}"
+        vorige_maand_markt: "{{ gem.vorige_maand_markt }}"
+        vorige_maand_huis: "{{ gem.vorige_maand_huis }}"
+        vorige_maand_auto: "{{ gem.vorige_maand_auto }}"
+    - name: Stroom kostprijs
+      unique_id: stroom_kostprijs
+      icon: mdi:book-clock-outline
+      unit_of_measurement: €/kWh
+      state: "{{ gem.sinds_start.werkelijk }}"
+      availability: "{{ gem.sinds_start.werkelijk is number }}"
+      attributes:
+        tot: "{{ boek.tot }}"
+        accu_eur: "{{ boek.accu_eur }}"
+        maanden: "{{ boek.maanden }}"
+        dagen: "{{ boek.dagen }}"
+        uren: "{{ boek.uren }}"

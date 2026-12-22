@@ -94,11 +94,22 @@ input_select:
     - Patiotuin
     - Muziek
     - Batterijen
+  stroomprijs_gemiddelde:
+    name: Stroomprijs gemiddelde
+    icon: mdi:cash-clock
+    options:
+    - Sinds start
+    - 24 uur
+    - 365 dagen
+    - Dit jaar
+    - Vorige maand markt
+    - Vorige maand huis
+    - Vorige maand auto
   zonprognose_bron:
     name: Zonprognose bron
-    icon: mdi:weather-partly-cloudy
     options:
     - VRM
     - Forecast.Solar
     - Open-Meteo
     - Solcast
+    icon: mdi:weather-partly-cloudy

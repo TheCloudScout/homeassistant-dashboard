@@ -3389,56 +3389,49 @@ views:
       heading: Thuisbatterij
       heading_style: title
       icon: mdi:battery-high
-    - type: custom:apexcharts-card
-      header:
-        show: true
-        title: Thuisbatterij, laatste 24 uur
-        show_states: true
-        colorize_states: true
-      graph_span: 24h
-      yaxis:
-      - min: 0
-        max: 100
-        decimals: 0
-      apex_config:
-        chart:
-          height: 200
-        xaxis:
-          labels:
-            datetimeFormatter:
-              hour: HH:mm
-        tooltip:
-          x:
-            format: HH:mm
-      series:
-      - entity: sensor.thuisbatterij_laadtoestand_grafiek
-        name: Laadtoestand
-        type: area
-        color: '#43a047'
-        unit: '%'
-        float_precision: 0
-        group_by:
-          func: last
-          duration: 5min
-        extend_to: now
-        stroke_width: 2
-        opacity: 0.3
+    - type: custom:house-corner-card
+      card:
+        type: custom:apexcharts-card
+        header:
+          show: true
+          title: Thuisbatterij, laatste 24 uur
+          show_states: true
+          colorize_states: true
+        graph_span: 24h
+        yaxis:
+        - min: 0
+          max: 100
+          decimals: 0
+        apex_config:
+          chart:
+            height: 200
+          xaxis:
+            labels:
+              datetimeFormatter:
+                hour: HH:mm
+          tooltip:
+            x:
+              format: HH:mm
+        series:
+        - entity: sensor.thuisbatterij_laadtoestand_grafiek
+          name: Laadtoestand
+          type: area
+          color: '#43a047'
+          unit: '%'
+          float_precision: 0
+          group_by:
+            func: last
+            duration: 5min
+          extend_to: now
+          stroke_width: 2
+          opacity: 0.3
+        layout: classic
+        modern_tooltip:
+          enabled: false
+      corner: '{% set w = states(''sensor.thuisbatterij_vermogen'') | float(''none'') %}{% if w is not number %}{{ {''label'': ''Onbekend'', ''value'': ''-'', ''unit'': '''', ''note'': ''Geen vermogen gemeten'', ''color'': ''#90a4ae''} }}{% else %}{% set a = w | abs %}{{ {''label'': ''Laden'' if w > 50 else ''Ontladen'' if w < -50 else ''In rust'', ''value'': (a | round(0) | int | string) if a < 1000 else (''%.1f'' | format(a / 1000) | replace(''.'', '','')), ''unit'': ''W'' if a < 1000 else ''kW'', ''note'': ''Vermogen'', ''color'': ''#43a047'' if w > 50 else ''#ff9800'' if w < -50 else ''#90a4ae''} }}{% endif %}'
       grid_options:
         columns: 12
         rows: 5
-      layout: classic
-      modern_tooltip:
-        enabled: false
-    - type: custom:mushroom-template-card
-      entity: sensor.thuisbatterij_vermogen
-      primary: '{% set w = states(''sensor.thuisbatterij_vermogen'') | float(''none'') %}{% if w is not number %}Laden / ontladen{% elif w > 50 %}Laden{% elif w < -50 %}Ontladen{% else %}In rust{% endif %}'
-      secondary: '{% set w = states(''sensor.thuisbatterij_vermogen'') | float(''none'') %}{% if w is not number %}Nog niet aangesloten{% else %}{% set a = w | abs %}{% set fw = (a | round(0) | int) ~ '' W'' if a < 1000 else ((a / 1000) | round(1) | string | replace(''.'', '','')) ~ '' kW'' %}{{ fw }}{% endif %}'
-      icon: '{% set w = states(''sensor.thuisbatterij_vermogen'') | float(''none'') %}{{ ''mdi:battery-off-outline'' if w is not number else ''mdi:battery-arrow-up'' if w > 50 else ''mdi:battery-arrow-down'' if w < -50 else ''mdi:battery-outline'' }}'
-      color: '{% set w = states(''sensor.thuisbatterij_vermogen'') | float(''none'') %}{{ ''disabled'' if w is not number else ''green'' if w > 50 else ''orange'' if w < -50 else ''blue-grey'' }}'
-      tap_action:
-        action: more-info
-      grid_options:
-        columns: 6
     - type: custom:mushroom-template-card
       entity: sensor.dynamic_ess_volgend_moment
       primary: '{% set e = ''sensor.dynamic_ess_volgend_moment'' %}{% set a = states(e) %}{% set b = state_attr(e, ''bezig'') %}{% if a in [''laden'', ''ontladen''] %}{{ ''Nu tot '' ~ state_attr(e, ''eind'') if b else state_attr(e, ''start'') ~ ''-'' ~ state_attr(e, ''eind'') }}{% elif a == ''niets'' %}Tot {{ state_attr(e, ''plan_tot'') }}{% else %}Geen plan{% endif %}'
@@ -3448,7 +3441,10 @@ views:
       tap_action:
         action: more-info
       grid_options:
-        columns: 6
+        columns: 12
+        rows: auto
+      card_mod:
+        style: 'ha-card { height: 153px !important; --card-primary-font-size: 24px; --card-primary-line-height: 32px; --ha-tile-info-primary-font-size: 24px; --ha-tile-info-primary-line-height: 32px; --tile-info-primary-font-size: 24px; --tile-info-primary-line-height: 32px; }'
     - type: heading
       heading: Zelfvoorzienend
       icon: mdi:home-lightning-bolt-outline
@@ -3494,17 +3490,6 @@ views:
         columns: 4
       card_mod:
         style: 'ha-card { --card-primary-font-size: 20px; --card-primary-line-height: 26px; --ha-tile-info-primary-font-size: 20px; --ha-tile-info-primary-line-height: 26px; --tile-info-primary-font-size: 20px; --tile-info-primary-line-height: 26px; }'
-    - type: custom:mushroom-template-card
-      entity: sensor.besparing_victron
-      primary: '{% set v = states(''sensor.besparing_victron'') %}{% set s = state_attr(''sensor.besparing_victron'', ''sinds'') %}{% set m = [''januari'', ''februari'', ''maart'', ''april'', ''mei'', ''juni'', ''juli'', ''augustus'', ''september'', ''oktober'', ''november'', ''december''] %}Bespaard{% if s %} sinds {{ s[8:10] | int }} {{ m[s[5:7] | int - 1] }}{% endif %}: {{ ''€ '' ~ (v | float | round(0) | int) if v | is_number else ''-'' }}'
-      secondary: '{% set a = states.sensor.besparing_victron.attributes %}{% macro eur(x) %}€ {{ (x | float(0)) | round(0) | int }}{% endmacro %}Zon direct gebruikt {{ eur(a.zon_eigen_gebruik) }}, teruggeleverd {{ eur(a.zon_teruggeleverd) }}, opgeslagen zon {{ eur(a.opgeslagen_zon) }}, prijshandel {{ eur(a.prijshandel) }}'
-      icon: mdi:piggy-bank-outline
-      color: '#f48fb1'
-      tap_action:
-        action: more-info
-      grid_options:
-        columns: 12
-      multiline_secondary: true
     visibility:
     - condition: or
       conditions:
@@ -3533,122 +3518,108 @@ views:
       heading: Zonnestroom
       heading_style: title
       icon: mdi:solar-power
-    - type: custom:house-daylight-card
+    - type: custom:house-corner-card
       card:
-        type: custom:apexcharts-card
-        header:
-          show: true
-          title: Zonnepanelen vandaag
-          show_states: true
-          colorize_states: true
-        graph_span: 24h
-        span:
-          start: day
-        now:
-          show: true
-          label: Nu
-        yaxis:
-        - min: 0
-          max: ~1
-          decimals: 1
-          apex_config:
-            forceNiceScale: true
-        apex_config:
-          chart:
-            height: 198
-          legend:
+        type: custom:house-daylight-card
+        card:
+          type: custom:apexcharts-card
+          header:
             show: true
-          xaxis:
-            labels:
-              datetimeFormatter:
-                hour: HH:mm
-          tooltip:
-            x:
-              format: HH:mm
-        series:
-        - entity: sensor.zonnepanelen_vermogen
-          name: Productie
-          type: area
-          color: '#ffb300'
-          unit: kW
-          float_precision: 1
-          transform: return x / 1000;
-          extend_to: now
-          stroke_width: 2
-          opacity: 0.35
-          show:
-            legend_value: false
-            in_header: false
-          statistics:
-            type: mean
-            period: 5minute
-            align: middle
-        - entity: sensor.power_production_now
-          name: Verwacht
-          type: line
-          color: '#90caf9'
-          unit: kW
-          float_precision: 1
-          stroke_width: 2
-          stroke_dash: 4
-          curve: smooth
-          show:
-            in_header: false
-            legend_value: false
-          data_generator: |-
-            const r = await hass.callWS({type: 'energy/solar_forecast'});
-            const hours = new Map();
-            for (const f of Object.values(r)) for (const [k, wh] of Object.entries(f.wh_hours)) {
-              const t = Math.floor(new Date(k).getTime() / 3600000) * 3600000;
-              hours.set(t, (hours.get(t) || 0) + wh);
-            }
-            const from = new Date(start).getTime(), to = new Date(end).getTime(), out = [];
-            const ts = [...hours.keys()].filter(t => t + 3600000 > from && t < to).sort((a, b) => a - b);
-            ts.forEach((t, i) => {
-              if (i === 0 || t - ts[i - 1] > 3600000) out.push([t, 0]);
-              out.push([t + 1800000, hours.get(t) / 1000]);
-              if (i === ts.length - 1 || ts[i + 1] - t > 3600000) out.push([t + 3600000, 0]);
-            });
-            return out;
-        - entity: sensor.zonnestroom_recorddag
-          name: Vandaag
-          unit: kWh
-          float_precision: 1
-          color: '#ffb300'
-          show:
-            in_chart: false
-            in_header: true
-            unit: true
-          data_generator: |-
-            // Today's production as counted by sensor.zonnestroom_recorddag (0 until it has started the new day).
-            const n = new Date(), p = x => (x < 10 ? '0' : '') + x;
-            const d = n.getFullYear() + '-' + p(n.getMonth() + 1) + '-' + p(n.getDate());
-            const a = entity.attributes || {};
-            return [[Date.now(), a.dag === d ? Math.round(a.vandaag * 10) / 10 : 0]];
-        - entity: sensor.zonnestroom_recorddag
-          name: ' '
-          unit: kWh
-          float_precision: 1
-          color: '#ffb300'
-          show:
-            in_chart: false
-            in_header: true
-            unit: true
-          data_generator: return [[Date.now(), Math.round(parseFloat(entity.state) * 10) / 10]];
-        card_mod:
-          style: |
-            #header__title { display: flex; }
-            #header__title::after { content: "Recorddag"; margin-left: auto; }
-            #header__states > #states__state:last-child { text-align: right; }
-            #header__states > #states__state:last-child #state__value { margin-left: auto; }
-            #header__states > #states__state:last-child #state__name::after { content: "{{ state_attr('sensor.zonnestroom_recorddag', 'datum') }}"; }
-        layout: classic
-        modern_tooltip:
-          enabled: false
+            title: Zonnepanelen vandaag
+            show_states: true
+            colorize_states: true
+          graph_span: 24h
+          span:
+            start: day
+          now:
+            show: true
+            label: Nu
+          yaxis:
+          - min: 0
+            max: ~1
+            decimals: 1
+            apex_config:
+              forceNiceScale: true
+          apex_config:
+            chart:
+              height: 198
+            legend:
+              show: true
+            xaxis:
+              labels:
+                datetimeFormatter:
+                  hour: HH:mm
+            tooltip:
+              x:
+                format: HH:mm
+          series:
+          - entity: sensor.zonnepanelen_vermogen
+            name: Productie
+            type: area
+            color: '#ffb300'
+            unit: kW
+            float_precision: 1
+            transform: return x / 1000;
+            extend_to: now
+            stroke_width: 2
+            opacity: 0.35
+            show:
+              legend_value: false
+              in_header: false
+            statistics:
+              type: mean
+              period: 5minute
+              align: middle
+          - entity: sensor.power_production_now
+            name: Verwacht
+            type: line
+            color: '#90caf9'
+            unit: kW
+            float_precision: 1
+            stroke_width: 2
+            stroke_dash: 4
+            curve: smooth
+            show:
+              in_header: false
+              legend_value: false
+            data_generator: |-
+              const r = await hass.callWS({type: 'energy/solar_forecast'});
+              const hours = new Map();
+              for (const f of Object.values(r)) for (const [k, wh] of Object.entries(f.wh_hours)) {
+                const t = Math.floor(new Date(k).getTime() / 3600000) * 3600000;
+                hours.set(t, (hours.get(t) || 0) + wh);
+              }
+              const from = new Date(start).getTime(), to = new Date(end).getTime(), out = [];
+              const ts = [...hours.keys()].filter(t => t + 3600000 > from && t < to).sort((a, b) => a - b);
+              ts.forEach((t, i) => {
+                if (i === 0 || t - ts[i - 1] > 3600000) out.push([t, 0]);
+                out.push([t + 1800000, hours.get(t) / 1000]);
+                if (i === ts.length - 1 || ts[i + 1] - t > 3600000) out.push([t + 3600000, 0]);
+              });
+              return out;
+          - entity: sensor.zonnestroom_recorddag
+            name: Vandaag
+            unit: kWh
+            float_precision: 1
+            color: '#ffb300'
+            show:
+              in_chart: false
+              in_header: true
+              unit: true
+            data_generator: |-
+              // Today's production as counted by sensor.zonnestroom_recorddag (0 until it has started the new day).
+              const n = new Date(), p = x => (x < 10 ? '0' : '') + x;
+              const d = n.getFullYear() + '-' + p(n.getMonth() + 1) + '-' + p(n.getDate());
+              const a = entity.attributes || {};
+              return [[Date.now(), a.dag === d ? Math.round(a.vandaag * 10) / 10 : 0]];
+          layout: classic
+          modern_tooltip:
+            enabled: false
+        refresh: 300
+      corner: '{% set e = ''sensor.zonnestroom_recorddag'' %}{% set r = states(e) | float(''none'') %}{{ {''label'': ''Recorddag'', ''value'': (''%.1f'' | format(r) | replace(''.'', '','')) if r is number else ''-'', ''unit'': ''kWh'' if r is number else '''', ''note'': state_attr(e, ''datum'') or '''', ''color'': ''#ffb300''} }}'
       grid_options:
         columns: full
         rows: 5
-      refresh: 300
     - type: custom:apexcharts-card
       header:
         show: true
@@ -4278,6 +4249,200 @@ views:
       layout: classic
       modern_tooltip:
         enabled: false
+    - type: heading
+      heading: Gemiddelde stroomprijs
+      heading_style: subtitle
+      icon: mdi:cash-clock
+    - type: vertical-stack
+      cards:
+      - type: custom:mushroom-template-card
+        entity: sensor.stroomprijs_gemiddeld
+        primary: '{% set k = states(''input_select.stroomprijs_gemiddelde'') | lower | replace('' '', ''_'') %}{% set g = state_attr(''sensor.stroomprijs_gemiddeld'', k) %}{{ ''€ '' ~ (''%.3f'' | format(g.prijs) | replace(''.'', '','')) if g and g.prijs is number else ''Geen gegevens'' }}'
+        secondary: |-
+          {% set k = states('input_select.stroomprijs_gemiddelde') | lower | replace(' ', '_') %}{% set g = state_attr('sensor.stroomprijs_gemiddeld', k) %}{% if g %}Per kWh, {{ g.tekst }}{% if g.werkelijk is number and k != 'vorige_maand_markt' %}
+          Werkelijk € {{ '%.3f' | format(g.werkelijk) | replace('.', ',') }} {{ 'met batterij en zon' if k in ['vorige_maand_huis', 'vorige_maand_auto'] else 'voor huis en auto' }}{% endif %}{% else %}Nog niet berekend{% endif %}
+        multiline_secondary: true
+        icon: mdi:cash-clock
+        color: blue
+        tap_action:
+          action: more-info
+        card_mod:
+          style: 'ha-card { height: 104px !important; --card-primary-font-size: 28px; --card-primary-line-height: 36px; --ha-tile-info-primary-font-size: 28px; --ha-tile-info-primary-line-height: 36px; --tile-info-primary-font-size: 28px; --tile-info-primary-line-height: 36px; }'
+      - type: custom:mushroom-template-card
+        entity: sensor.besparing_victron
+        primary: '{% set v = states(''sensor.besparing_victron'') %}{% set s = state_attr(''sensor.besparing_victron'', ''sinds'') %}{% set m = [''januari'', ''februari'', ''maart'', ''april'', ''mei'', ''juni'', ''juli'', ''augustus'', ''september'', ''oktober'', ''november'', ''december''] %}Bespaard{% if s %} sinds {{ s[8:10] | int }} {{ m[s[5:7] | int - 1] }}{% endif %}: {{ ''€ '' ~ (v | float | round(0) | int) if v | is_number else ''-'' }}'
+        secondary: |-
+          {% set a = states.sensor.besparing_victron.attributes %}{% macro eur(x) %}€ {{ (x | float(0)) | round(0) | int }}{% endmacro %}Zon direct {{ eur(a.zon_eigen_gebruik) }}, teruggeleverd {{ eur(a.zon_teruggeleverd) }}
+          Opgeslagen zon {{ eur(a.opgeslagen_zon) }}, prijshandel {{ eur(a.prijshandel) }}
+        icon: mdi:piggy-bank-outline
+        color: '#f48fb1'
+        tap_action:
+          action: more-info
+        multiline_secondary: true
+        card_mod:
+          style: 'ha-card { height: 104px !important; }'
+      grid_options:
+        columns: 12
+    - type: grid
+      columns: 4
+      square: false
+      grid_options:
+        columns: 12
+      cards:
+      - type: custom:mushroom-template-card
+        entity: input_select.stroomprijs_gemiddelde
+        primary: Start
+        secondary: '{% set g = state_attr(''sensor.stroomprijs_gemiddeld'', ''sinds_start'') %}{{ ''€ '' ~ (''%.3f'' | format(g.prijs) | replace(''.'', '','')) if g and g.prijs is number else ''-'' }}'
+        icon: mdi:flag-outline
+        color: '{{ ''blue'' if is_state(''input_select.stroomprijs_gemiddelde'', ''Sinds start'') else ''disabled'' }}'
+        vertical: true
+        tap_action:
+          action: perform-action
+          perform_action: input_select.select_option
+          target:
+            entity_id: input_select.stroomprijs_gemiddelde
+          data:
+            option: Sinds start
+        hold_action:
+          action: none
+        double_tap_action:
+          action: none
+        card_mod:
+          style: 'ha-card { height: 104px !important; {% if is_state(''input_select.stroomprijs_gemiddelde'', ''Sinds start'') %}border-color: var(--blue-color, #2196f3) !important; background: color-mix(in srgb, var(--blue-color, #2196f3) 12%, var(--ha-card-background, var(--card-background-color))) !important;{% endif %} }'
+      - type: custom:mushroom-template-card
+        entity: input_select.stroomprijs_gemiddelde
+        primary: 24 uur
+        secondary: '{% set g = state_attr(''sensor.stroomprijs_gemiddeld'', ''24_uur'') %}{{ ''€ '' ~ (''%.3f'' | format(g.prijs) | replace(''.'', '','')) if g and g.prijs is number else ''-'' }}'
+        icon: mdi:hours-24
+        color: '{{ ''blue'' if is_state(''input_select.stroomprijs_gemiddelde'', ''24 uur'') else ''disabled'' }}'
+        vertical: true
+        tap_action:
+          action: perform-action
+          perform_action: input_select.select_option
+          target:
+            entity_id: input_select.stroomprijs_gemiddelde
+          data:
+            option: 24 uur
+        hold_action:
+          action: none
+        double_tap_action:
+          action: none
+        card_mod:
+          style: 'ha-card { height: 104px !important; {% if is_state(''input_select.stroomprijs_gemiddelde'', ''24 uur'') %}border-color: var(--blue-color, #2196f3) !important; background: color-mix(in srgb, var(--blue-color, #2196f3) 12%, var(--ha-card-background, var(--card-background-color))) !important;{% endif %} }'
+      - type: custom:mushroom-template-card
+        entity: input_select.stroomprijs_gemiddelde
+        primary: 365 d
+        secondary: '{% set g = state_attr(''sensor.stroomprijs_gemiddeld'', ''365_dagen'') %}{{ ''€ '' ~ (''%.3f'' | format(g.prijs) | replace(''.'', '','')) if g and g.prijs is number else ''-'' }}'
+        icon: mdi:calendar-range
+        color: '{{ ''blue'' if is_state(''input_select.stroomprijs_gemiddelde'', ''365 dagen'') else ''disabled'' }}'
+        vertical: true
+        tap_action:
+          action: perform-action
+          perform_action: input_select.select_option
+          target:
+            entity_id: input_select.stroomprijs_gemiddelde
+          data:
+            option: 365 dagen
+        hold_action:
+          action: none
+        double_tap_action:
+          action: none
+        card_mod:
+          style: 'ha-card { height: 104px !important; {% if is_state(''input_select.stroomprijs_gemiddelde'', ''365 dagen'') %}border-color: var(--blue-color, #2196f3) !important; background: color-mix(in srgb, var(--blue-color, #2196f3) 12%, var(--ha-card-background, var(--card-background-color))) !important;{% endif %} }'
+      - type: custom:mushroom-template-card
+        entity: input_select.stroomprijs_gemiddelde
+        primary: Dit jaar
+        secondary: '{% set g = state_attr(''sensor.stroomprijs_gemiddeld'', ''dit_jaar'') %}{{ ''€ '' ~ (''%.3f'' | format(g.prijs) | replace(''.'', '','')) if g and g.prijs is number else ''-'' }}'
+        icon: mdi:calendar-check
+        color: '{{ ''blue'' if is_state(''input_select.stroomprijs_gemiddelde'', ''Dit jaar'') else ''disabled'' }}'
+        vertical: true
+        tap_action:
+          action: perform-action
+          perform_action: input_select.select_option
+          target:
+            entity_id: input_select.stroomprijs_gemiddelde
+          data:
+            option: Dit jaar
+        hold_action:
+          action: none
+        double_tap_action:
+          action: none
+        card_mod:
+          style: 'ha-card { height: 104px !important; {% if is_state(''input_select.stroomprijs_gemiddelde'', ''Dit jaar'') %}border-color: var(--blue-color, #2196f3) !important; background: color-mix(in srgb, var(--blue-color, #2196f3) 12%, var(--ha-card-background, var(--card-background-color))) !important;{% endif %} }'
+      - type: custom:mushroom-template-card
+        primary: '{{ [''jan'', ''feb'', ''mrt'', ''apr'', ''mei'', ''jun'', ''jul'', ''aug'', ''sep'', ''okt'', ''nov'', ''dec''][(now().replace(day=1) - timedelta(days=1)).month - 1] | capitalize }}'
+        secondary: '{{ (now().replace(day=1) - timedelta(days=1)).year }}'
+        icon: mdi:calendar-arrow-left
+        color: disabled
+        vertical: true
+        tap_action:
+          action: none
+        hold_action:
+          action: none
+        double_tap_action:
+          action: none
+        card_mod:
+          style: 'ha-card { height: 104px !important; background: none !important; border-color: transparent !important; box-shadow: none !important; }'
+      - type: custom:mushroom-template-card
+        entity: input_select.stroomprijs_gemiddelde
+        primary: Markt
+        secondary: '{% set g = state_attr(''sensor.stroomprijs_gemiddeld'', ''vorige_maand_markt'') %}{{ ''€ '' ~ (''%.3f'' | format(g.prijs) | replace(''.'', '','')) if g and g.prijs is number else ''-'' }}'
+        icon: mdi:chart-line
+        color: '{{ ''blue'' if is_state(''input_select.stroomprijs_gemiddelde'', ''Vorige maand markt'') else ''disabled'' }}'
+        vertical: true
+        tap_action:
+          action: perform-action
+          perform_action: input_select.select_option
+          target:
+            entity_id: input_select.stroomprijs_gemiddelde
+          data:
+            option: Vorige maand markt
+        hold_action:
+          action: none
+        double_tap_action:
+          action: none
+        card_mod:
+          style: 'ha-card { height: 104px !important; {% if is_state(''input_select.stroomprijs_gemiddelde'', ''Vorige maand markt'') %}border-color: var(--blue-color, #2196f3) !important; background: color-mix(in srgb, var(--blue-color, #2196f3) 12%, var(--ha-card-background, var(--card-background-color))) !important;{% endif %} }'
+      - type: custom:mushroom-template-card
+        entity: input_select.stroomprijs_gemiddelde
+        primary: Huis
+        secondary: '{% set g = state_attr(''sensor.stroomprijs_gemiddeld'', ''vorige_maand_huis'') %}{{ ''€ '' ~ (''%.3f'' | format(g.prijs) | replace(''.'', '','')) if g and g.prijs is number else ''-'' }}'
+        icon: mdi:home-lightning-bolt-outline
+        color: '{{ ''blue'' if is_state(''input_select.stroomprijs_gemiddelde'', ''Vorige maand huis'') else ''disabled'' }}'
+        vertical: true
+        tap_action:
+          action: perform-action
+          perform_action: input_select.select_option
+          target:
+            entity_id: input_select.stroomprijs_gemiddelde
+          data:
+            option: Vorige maand huis
+        hold_action:
+          action: none
+        double_tap_action:
+          action: none
+        card_mod:
+          style: 'ha-card { height: 104px !important; {% if is_state(''input_select.stroomprijs_gemiddelde'', ''Vorige maand huis'') %}border-color: var(--blue-color, #2196f3) !important; background: color-mix(in srgb, var(--blue-color, #2196f3) 12%, var(--ha-card-background, var(--card-background-color))) !important;{% endif %} }'
+      - type: custom:mushroom-template-card
+        entity: input_select.stroomprijs_gemiddelde
+        primary: Auto
+        secondary: '{% set g = state_attr(''sensor.stroomprijs_gemiddeld'', ''vorige_maand_auto'') %}{{ ''€ '' ~ (''%.3f'' | format(g.prijs) | replace(''.'', '','')) if g and g.prijs is number else ''-'' }}'
+        icon: mdi:car-electric
+        color: '{{ ''blue'' if is_state(''input_select.stroomprijs_gemiddelde'', ''Vorige maand auto'') else ''disabled'' }}'
+        vertical: true
+        tap_action:
+          action: perform-action
+          perform_action: input_select.select_option
+          target:
+            entity_id: input_select.stroomprijs_gemiddelde
+          data:
+            option: Vorige maand auto
+        hold_action:
+          action: none
+        double_tap_action:
+          action: none
+        card_mod:
+          style: 'ha-card { height: 104px !important; {% if is_state(''input_select.stroomprijs_gemiddelde'', ''Vorige maand auto'') %}border-color: var(--blue-color, #2196f3) !important; background: color-mix(in srgb, var(--blue-color, #2196f3) 12%, var(--ha-card-background, var(--card-background-color))) !important;{% endif %} }'
     visibility:
     - condition: or
       conditions:
