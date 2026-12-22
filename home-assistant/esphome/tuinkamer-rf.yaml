@@ -1,0 +1,125 @@
+# Garden room RF, step A: listen only.
+#
+# The CC1101 runs in OOK mode at 433.92 MHz and hands the demodulated signal on GDO2 (GPIO5) to
+# remote_receiver. Press each button on the touch-wheel remote and turn the wheel slowly: the codes
+# show up in the log and in the "RF last code" sensor. Nothing is transmitted yet.
+#
+# What to look for in the log:
+#   "CC1101 found! Chip ID: 0x0014"            the SPI wiring is fine
+#   "Failed to verify CC1101."                 check MISO, MOSI, SCK and CSN
+#   "Received RCSwitch Raw: protocol=1 ..."    a fixed code we can simply play back later
+#   "[raw] 52 timings: ..."                    the raw pulses, also when no decoder recognises them
+#
+# Same code on every press of the same button: fixed code, easy to replay.
+# A different code on every press: rolling code, and replaying won't work.
+# Nothing at all: try another frequency with the "RF frequency" number in Home Assistant.
+
+substitutions:
+  name: tuinkamer-rf
+  friendly_name: Tuinkamer RF
+  # Raw bursts shorter than this are noise. A typical remote frame is 50 or more timings.
+  raw_min_timings: "40"
+
+packages:
+  base: !include common/esp32s3-cc1101.yaml
+
+api:
+  encryption:
+    key: !secret tuinkamer_rf_api_key
+
+ota:
+  - platform: esphome
+    password: !secret tuinkamer_rf_ota_password
+
+globals:
+  - id: code_count
+    type: uint32_t
+    initial_value: "0"
+
+cc1101:
+  id: rf
+  spi_id: rf_spi
+  cs_pin: GPIO7
+  frequency: 433.92MHz
+  modulation_type: ASK/OOK
+  # No packet_mode: the radio runs in async serial mode and puts the raw signal on GDO0 and GDO2.
+
+remote_receiver:
+  id: rf_rx
+  pin: GPIO5               # GDO2
+  # Starting values for cheap 433 MHz remotes; we'll tune them once we see real codes.
+  tolerance: 50%
+  filter: 200us
+  idle: 10ms
+  dump:
+    - rc_switch
+  on_rc_switch:
+    then:
+      - lambda: |-
+          char buf[48];
+          snprintf(buf, sizeof(buf), "protocol %u, code 0x%llX", x.protocol, (unsigned long long) x.code);
+          id(code_count) += 1;
+          id(rf_codes).publish_state(id(code_count));
+          id(rf_last_code).publish_state(buf);
+  on_raw:
+    then:
+      - lambda: |-
+          if (!id(log_raw).state || x.size() < ${raw_min_timings}) return;
+          ESP_LOGI("raw", "%u timings (us, + is carrier on, - is off):", (unsigned) x.size());
+          std::string line;
+          char b[12];
+          for (size_t i = 0; i < x.size(); i++) {
+            snprintf(b, sizeof(b), "%ld ", (long) x[i]);
+            line += b;
+            if ((i + 1) % 20 == 0 || i + 1 == x.size()) {
+              ESP_LOGI("raw", "  %s", line.c_str());
+              line.clear();
+            }
+          }
+
+switch:
+  # Raw timings are chatty, so you can switch them off once the codes are known.
+  - platform: template
+    id: log_raw
+    name: Log raw timings
+    icon: mdi:waveform
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    entity_category: config
+
+number:
+  # Change the receive frequency without reflashing. Most remotes are 433.92 MHz.
+  - platform: template
+    id: rf_frequency
+    name: RF frequency
+    icon: mdi:sine-wave
+    unit_of_measurement: MHz
+    min_value: 430
+    max_value: 440
+    step: 0.01
+    initial_value: 433.92
+    optimistic: true
+    restore_value: true
+    mode: box
+    entity_category: config
+    on_value:
+      - cc1101.set_frequency:
+          id: rf
+          value: !lambda "return x * 1000000.0f;"
+      - logger.log:
+          format: "Listening on %.2f MHz"
+          args: [x]
+
+sensor:
+  - platform: template
+    id: rf_codes
+    name: RF codes received
+    icon: mdi:counter
+    accuracy_decimals: 0
+    state_class: total_increasing
+
+text_sensor:
+  - platform: template
+    id: rf_last_code
+    name: RF last code
+    icon: mdi:remote

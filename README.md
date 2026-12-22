@@ -76,6 +76,7 @@ area button --> input_select.huis_gebied --> house-camera-card
 | [home-assistant/dashboard](home-assistant/dashboard) | The live 'Huis' dashboard and its resources, exported from my HA |
 | [home-assistant/config](home-assistant/config) | `configuration.yaml`, automations, scripts, scenes, template files, rest commands and every UI helper |
 | [home-assistant/examples](home-assistant/examples) | Small starter cards to try the camera card on its own |
+| [home-assistant/esphome](home-assistant/esphome) | ESPHome configs for two ESP32 + CC1101 radio bridges (Duco ventilation and the garden room lights), with the wiring |
 | [www/house](www/house) | The card, the standalone player and its JavaScript (plus the images of the original 2D card). Copy this to `/config/www/house/` |
 | [stills](stills), [art/masters](art/masters) | The original 2D artwork the 3D house was built from |
 | [art/world](art/world) | The Blender build and render scripts for the house |

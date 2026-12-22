@@ -1,0 +1,90 @@
+# Duco RF, step A: listen only.
+#
+# The CC1101 is tuned to the Duco RF network (868 MHz, settings from github.com/Henkeh/DucoBox-ESPHome)
+# and logs every packet it hears, with signal strength. It never transmits, so it can't upset the DucoBox.
+#
+# What to look for in the log:
+#   "CC1101 found! Chip ID: 0x0014"   the SPI wiring is fine (the ID can differ per chip revision)
+#   "Failed to verify CC1101."        check MISO, MOSI, SCK and CSN
+#   "[duco_sniff] 23 bytes, RSSI ..." a Duco packet, so the antenna and radio work
+#
+# A DucoBox without wireless sensors or controls is a quiet box, so silence doesn't mean the wiring is wrong.
+# Step B swaps this for the duco_rf component and pairs with the box (press INST on the box, then Pair).
+
+substitutions:
+  name: duco-rf
+  friendly_name: Duco RF
+
+packages:
+  base: !include common/esp32s3-cc1101.yaml
+
+api:
+  encryption:
+    key: !secret duco_rf_api_key
+
+ota:
+  - platform: esphome
+    password: !secret duco_rf_ota_password
+
+globals:
+  - id: packet_count
+    type: uint32_t
+    initial_value: "0"
+
+cc1101:
+  id: rf
+  spi_id: rf_spi
+  cs_pin: GPIO7
+  gdo0_pin: GPIO6
+  packet_mode: true
+  packet_length: 0        # variable length, the first byte is the length
+  crc_enable: true        # only packets with a valid CRC come through
+  whitening: false
+  modulation_type: GFSK
+  frequency: 868.326447MHz
+  sync_mode: 30/32
+  if_frequency: 152344Hz
+  channel: 0
+  symbol_rate: 38383
+  filter_bandwidth: 101562Hz
+  channel_spacing: 199951Hz
+  fsk_deviation: 20630Hz
+  sync1: 0xD3
+  sync0: 0x91
+  num_preamble: 4
+  on_packet:
+    then:
+      - lambda: |-
+          std::string hex;
+          char b[4];
+          for (uint8_t v : x) {
+            snprintf(b, sizeof(b), "%02X ", v);
+            hex += b;
+          }
+          ESP_LOGI("duco_sniff", "%u bytes, RSSI %.0f dBm, LQI %u: %s",
+                   (unsigned) x.size(), rssi, lqi, hex.c_str());
+          id(packet_count) += 1;
+          id(duco_packets).publish_state(id(packet_count));
+          id(duco_rssi).publish_state(rssi);
+          id(duco_last_packet).publish_state(hex);
+
+sensor:
+  - platform: template
+    id: duco_packets
+    name: Duco packets received
+    icon: mdi:counter
+    accuracy_decimals: 0
+    state_class: total_increasing
+  - platform: template
+    id: duco_rssi
+    name: Duco last packet RSSI
+    icon: mdi:signal
+    unit_of_measurement: dBm
+    device_class: signal_strength
+    accuracy_decimals: 0
+
+text_sensor:
+  - platform: template
+    id: duco_last_packet
+    name: Duco last packet
+    icon: mdi:radio-tower
