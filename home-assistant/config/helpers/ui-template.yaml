@@ -391,7 +391,7 @@
   entities:
   - sensor.stroomprijs_teruglevering
   options:
-    state: '{% set p = states(''sensor.zonneplan_current_quarter_hourly_electricity_tariff'') | float(0) %}{% if now() < as_datetime(''2027-01-01T00:00:00+01:00'') %}{{ p }}{% else %}{% set ns = namespace(p=none) %}{% for i in state_attr(''sensor.zonneplan_current_quarter_hourly_electricity_tariff'', ''forecast'') or [] %}{% if as_datetime(i.start_date) <= now() < as_datetime(i.end_date) and i.price_tax_excluded is defined %}{% set ns.p = i.price_tax_excluded.amount / 10000000 %}{% endif %}{% endfor %}{{ (ns.p if ns.p is not none else p) | round(5) }}{% endif %}'
+    state: '{% set tarief = ''sensor.zonneplan_current_quarter_hourly_electricity_tariff'' %}{% if now() < as_datetime(''2027-01-01T00:00:00+01:00'') %}{{ states(tarief) | float(0) }}{% else %}{% set veld = ''return_price'' if states(''sensor.stroom_teruggeleverd_dit_jaar'') | float(0) < 7500 else ''return_price_base'' %}{% set ns = namespace(p=none) %}{% for i in state_attr(tarief, ''forecast'') or [] %}{% if as_datetime(i.start_date) <= now() < as_datetime(i.end_date) %}{% set ns.p = i.get(veld) %}{% endif %}{% endfor %}{% set p = ns.p if ns.p is number else states(''sensor.zonneplan_current_return_price'') | float(none) %}{{ p | round(5) if p is number else none }}{% endif %}'
     device_class: null
     state_class: measurement
     unit_of_measurement: €/kWh

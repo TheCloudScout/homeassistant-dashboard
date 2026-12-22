@@ -45,18 +45,20 @@
         {%- endif -%}
       {%- endfor -%}
       {#- The prices of the step that just ended (the quarter of 2.5 minutes ago). Export: the buy price while salderen
-          lasts (as sensor.stroomprijs_teruglevering), from 2027 the price without energy tax. -#}
+          lasts (as sensor.stroomprijs_teruglevering), from 2027 Zonneplan's feed-in price without VAT and energy tax:
+          with the Zonnebonus (return_price) up to 7,500 kWh a year, without it (return_price_base) after that. -#}
       {%- set t = now() - timedelta(seconds=150) -%}
-      {%- set pr = namespace(koop=none, kaal=none) -%}
+      {%- set veld = 'return_price' if states('sensor.stroom_teruggeleverd_dit_jaar') | float(0) < 7500 else 'return_price_base' -%}
+      {%- set pr = namespace(koop=none, terug=none) -%}
       {%- for i in state_attr(tarief, 'forecast') or [] -%}
         {%- if as_datetime(i.start_date) <= t < as_datetime(i.end_date) -%}
           {%- set pr.koop = i.price_tax_included.amount / 10000000 -%}
-          {%- set pr.kaal = i.price_tax_excluded.amount / 10000000 if i.price_tax_excluded is defined else none -%}
+          {%- set pr.terug = i.get(veld) -%}
         {%- endif -%}
       {%- endfor -%}
       {%- set koop = pr.koop if pr.koop is number else states(tarief) | float(none) -%}
-      {%- if now() < as_datetime('2027-01-01T00:00:00+01:00') -%}{%- set verkoop = koop -%}
-      {%- else -%}{%- set verkoop = pr.kaal if pr.kaal is number else states('sensor.stroomprijs_teruglevering') | float(none) -%}{%- endif -%}
+      {%- if t < as_datetime('2027-01-01T00:00:00+01:00') -%}{%- set verkoop = koop -%}
+      {%- else -%}{%- set verkoop = pr.terug if pr.terug is number else states('sensor.stroomprijs_teruglevering') | float(none) -%}{%- endif -%}
       {%- if ns.ok and koop is number and verkoop is number -%}
         {%- set d = ns.d -%}
         {%- set net = d.imp - d.exp -%}
@@ -210,7 +212,7 @@
 # the battery already held at 15:05 and from charging without looking at prices, and is taken out once
 # (attribute opstart_eruit). Before 14 Dec the EUR 5.87 counted as prijshandel.
 # Export is taken from solar first, the rest from the battery. Sell price = buy price until 1 Jan 2027 (salderen),
-# then the quarter's price without energy tax (as sensor.stroomprijs_teruglevering). Charging from the grid costs in
+# then Zonneplan's feed-in price of the quarter (as sensor.stroomprijs_teruglevering). Charging from the grid costs in
 # its own step and earns back later, so the total can dip while the battery fills from the grid at night.
 # Start values (EUR 22.58 at 2026-12-11 14:40) were rebuilt from HA's 5-minute statistics with this same rule.
 - trigger:
@@ -258,16 +260,17 @@
         {%- endif -%}
       {%- endfor -%}
       {%- set t = now() - timedelta(seconds=150) -%}
-      {%- set pr = namespace(koop=none, kaal=none) -%}
+      {%- set veld = 'return_price' if states('sensor.stroom_teruggeleverd_dit_jaar') | float(0) < 7500 else 'return_price_base' -%}
+      {%- set pr = namespace(koop=none, terug=none) -%}
       {%- for i in state_attr(tarief, 'forecast') or [] -%}
         {%- if as_datetime(i.start_date) <= t < as_datetime(i.end_date) -%}
           {%- set pr.koop = i.price_tax_included.amount / 10000000 -%}
-          {%- set pr.kaal = i.price_tax_excluded.amount / 10000000 if i.price_tax_excluded is defined else none -%}
+          {%- set pr.terug = i.get(veld) -%}
         {%- endif -%}
       {%- endfor -%}
       {%- set koop = pr.koop if pr.koop is number else states(tarief) | float(none) -%}
-      {%- if now() < as_datetime('2027-01-01T00:00:00+01:00') -%}{%- set verkoop = koop -%}
-      {%- else -%}{%- set verkoop = pr.kaal if pr.kaal is number else states('sensor.stroomprijs_teruglevering') | float(none) -%}{%- endif -%}
+      {%- if t < as_datetime('2027-01-01T00:00:00+01:00') -%}{%- set verkoop = koop -%}
+      {%- else -%}{%- set verkoop = pr.terug if pr.terug is number else states('sensor.stroomprijs_teruglevering') | float(none) -%}{%- endif -%}
       {%- if ns.ok and koop is number and verkoop is number -%}
         {%- set d = ns.d -%}
         {%- set zon_terug = [d.exp, d.zonac] | min -%}

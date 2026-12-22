@@ -1,0 +1,38 @@
+# Stroom teruggeleverd dit jaar (built 22 Dec 2026): kWh fed back to the grid this calendar year, both P1 tariffs together.
+# From 2027 Zonneplan pays the Zonnebonus (surcharge back + 10%, in daylight) on the first 7,500 kWh of a year; after
+# that only the market price. The feed-in price in sensor.stroomprijs_teruglevering, sensor.dynamic_ess_prijshandel and
+# sensor.besparing_victron goes from the forecast's return_price to return_price_base once this sensor reaches 7500.
+# All feed-in counts, also at night and from the battery (Zonneplan doesn't say otherwise).
+# The first year counts from the moment this sensor was added; every 1 January it starts again at 0. The last meter
+# reading is kept in the attributes, which HA restores after a restart, so nothing is missed while HA is off.
+- trigger:
+    - trigger: time_pattern
+      minutes: /5
+  variables:
+    terug: >-
+      {%- set me = 'sensor.stroom_teruggeleverd_dit_jaar' -%}
+      {%- set jaar = now().year -%}
+      {%- set oud = state_attr(me, 'stand') -%}
+      {%- set kwh = state_attr(me, 'kwh') | float(0) if state_attr(me, 'jaar') == jaar else 0 -%}
+      {%- set vals = ['sensor.electricity_meter_energy_production_tarif_1', 'sensor.electricity_meter_energy_production_tarif_2'] | map('states') | map('float', none) | list -%}
+      {%- if vals | select('none') | list | count > 0 -%}
+        {#- A meter is missing: the reading stays, so the next complete step takes it all. -#}
+        {{ {'kwh': kwh, 'stand': oud, 'jaar': jaar} }}
+      {%- else -%}
+        {%- set v = vals | sum -%}
+        {#- A counter that drops to near zero was reset: its new value is new energy. Any other dip only moves the baseline. -#}
+        {%- set dv = (v - oud if v >= oud else (v if v < oud * 0.9 and v < 5 else 0)) if oud is number else 0 -%}
+        {{ {'kwh': (kwh + dv) | round(3), 'stand': v | round(3), 'jaar': jaar} }}
+      {%- endif -%}
+  sensor:
+    - name: Stroom teruggeleverd dit jaar
+      unique_id: stroom_teruggeleverd_dit_jaar
+      icon: mdi:transmission-tower-import
+      unit_of_measurement: kWh
+      device_class: energy
+      state_class: total_increasing
+      state: "{{ terug.kwh }}"
+      attributes:
+        kwh: "{{ terug.kwh }}"
+        stand: "{{ terug.stand }}"
+        jaar: "{{ terug.jaar }}"
