@@ -1,5 +1,5 @@
 # Zonprognose logger (built 16 Dec 2026): every day at 15:00, when the night charge for Ultraman gets planned, store what
-# each solar forecast expects for tomorrow, so the four sources can be compared after a few months (planned March 2027).
+# each solar forecast expects for tomorrow, so the sources can be compared after a few months (planned March 2027).
 # The forecast sensors themselves only live in HA's 10-day history. These have a state_class, so HA keeps their hourly
 # statistics for good.
 #   forecast for day D+1 = the 15:00-16:00 hourly mean of day D
@@ -10,6 +10,11 @@
 # ZZW 10 / 210 / 1.8, NNO 10 / 30 / 1.8 (VRM learns from the production itself and needs none). A source that is not available at
 # 15:00 stores nothing for that day rather than a wrong number. VRM's consumption forecast is kept too: the night plan
 # needs it to work out the solar surplus.
+# Open-Meteo runs twice since 23 Dec 2026, on the same four planes but with another weather model. The first entry uses
+# 'best_match', which over here is KNMI Harmonie. That model gets a new run every hour and its number for tomorrow swung
+# 2 to 5 times within a few hours, so the 15:00 snapshot was a lucky or unlucky draw. The second entry ('Open-Meteo ECMWF',
+# model ecmwf_ifs) is the calmer global model with 4 runs a day. In a backtest on 8-22 Dec its day-ahead irradiance
+# followed the real yield of the OZO roof better (correlation 0.79 against 0.56). Its first snapshot is the one for 24 Dec.
 - trigger:
     - trigger: time
       at: "15:00:00"
@@ -52,6 +57,16 @@
       state: "{{ states('sensor.open_meteo_energy_production_tomorrow') | float | round(2) }}"
       attributes:
         voor: "{{ (now() + timedelta(days=1)).date() | string }}"
+    - name: Zonprognose morgen Open-Meteo ECMWF
+      unique_id: zonprognose_morgen_open_meteo_ecmwf
+      icon: mdi:solar-power-variant
+      unit_of_measurement: kWh
+      state_class: measurement
+      availability: "{{ states('sensor.open_meteo_ecmwf_energy_production_tomorrow') | is_number }}"
+      state: "{{ states('sensor.open_meteo_ecmwf_energy_production_tomorrow') | float | round(2) }}"
+      attributes:
+        voor: "{{ (now() + timedelta(days=1)).date() | string }}"
+        model: ecmwf_ifs
     - name: Zonprognose morgen Solcast
       unique_id: zonprognose_morgen_solcast
       icon: mdi:solar-power-variant
