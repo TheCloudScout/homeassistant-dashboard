@@ -226,6 +226,8 @@ views:
       - view: back-yard
         x: 64
         y: 57
+        small:
+          y: 52
         action: info
         entity: sensor.huis_beeld_jacuzzi
         icon: mdi:hot-tub
@@ -241,6 +243,9 @@ views:
       - view: back-yard
         x: 74.5
         y: 58.5
+        small:
+          x: 69
+          y: 65
         action: mower
         entity: lawn_mower.benny_lawn_mower
         icon: mdi:robot-mower
@@ -262,6 +267,8 @@ views:
       - view: energy
         x: 37
         y: 20.5
+        small:
+          y: 13
         action: info
         entity: sensor.zonnepanelen_vermogen
         label: Zon
@@ -326,6 +333,9 @@ views:
       - view: energy
         x: 39.5
         y: 71.5
+        small:
+          x: 41
+          y: 77
         action: info
         entity: sensor.thuisbatterij_laadtoestand
         detail_entity: sensor.huis_beeld_batterij_inhoud
@@ -453,6 +463,8 @@ views:
           state: 'on'
       - x: 87
         y: 47
+        small:
+          y: 59
         action: info
         entity: sensor.huis_beeld_auto_laden
         detail_entity: sensor.huis_beeld_auto_laadschema

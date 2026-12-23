@@ -50,6 +50,7 @@ Buttons anywhere on the dashboard can select an area with `tap_action: {action: 
 - `humidity_entity:` shows a zone's soil moisture next to a watering valve.
 - `action: mower` is a bubble for a `lawn_mower`. It reads like an info bubble (`label_line`, `state_text`, `placeholder`, `active_when`), and a tap sends the mower back to its station while it's out, or starts it when it's parked. Both ask first.
 - Any hotspot can take a `tap_action:`, which HA runs the way it runs a tile's (so `confirmation:` asks first).
+- `small: {x, y}` is its place on a phone (a picture narrower than 500 px), where the bubbles are large compared to the picture. Set `x`, `y` or both; the other one stays the same. One dashboard then fits every screen. A `move_when` that applies still wins.
 - `active_when: {entity, state}` highlights it (state may be a list). `show_when: {entity, state}` hides it otherwise.
 
 `flows:` draws a line on one view whose dashes move the way the power goes: `entity` (numeric, positive means from the first `path` point to the last), `color` and `reverse_color`, fastest at `full` (default 5).

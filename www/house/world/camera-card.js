@@ -8,6 +8,8 @@ const SVG = 'http://www.w3.org/2000/svg';
 const ENTITY_ID = /^[a-z_]+\.[a-z0-9_]+$/;
 // States where the mower control offers to send it back to the dock.
 const MOWER_OUT = ['mowing', 'returning', 'on'];
+// A picture narrower than this (a phone) uses the `small` positions of the bubbles.
+const SMALL_WIDTH = 500;
 // Write only what changed: even an equal text or flag makes the browser lay the card out again.
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 const setHidden = (el, hidden) => { if (el.hidden !== Boolean(hidden)) el.hidden = Boolean(hidden); };
@@ -240,7 +242,7 @@ class HouseCameraCard extends HTMLElement {
     this.dashStage = document.createElement('div');
     this.dashStage.className = 'dash-stage';
     this.dashBox.append(this.dashStage);
-    this.dashFit = typeof ResizeObserver === 'function' ? new ResizeObserver(() => this.fitDashes()) : null;
+    this.dashFit = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { this.fitDashes(); this.fitSmall(); }) : null;
     this.lastDirection = {};
     // The current weather as a small picture in a corner; a tap opens a pop-up (the forecast).
     this.weatherButton = document.createElement('button');
@@ -269,7 +271,7 @@ class HouseCameraCard extends HTMLElement {
       // A card inside a pop-up closes it with {huis_popup_close: true} (an alarm stays).
       if (event.detail?.huis_popup_close === true && this.openName && !this.popups?.[this.openName]?.alert) this.closePopup();
     };
-    this.onResize = () => { this.applyPin(); this.renderSpots(); };
+    this.onResize = () => { this.applyPin(); this.fitSmall(); this.renderSpots(); };
     this.onActivity = event => {
       // timing_log: the last touches, so a missing idle return can be explained.
       if (this.timingLog) {
@@ -469,6 +471,11 @@ class HouseCameraCard extends HTMLElement {
       if (move !== undefined && (typeof move !== 'object' || !/^[a-z_]+\.[a-z0-9_]+$/.test(move?.entity ?? '') || move.state === undefined ||
           !['x', 'y'].some(k => typeof move[k] === 'number') || ['x', 'y'].some(k => move[k] !== undefined && typeof move[k] !== 'number'))) {
         throw new Error('move_when needs an entity, a state (or a list) and x and/or y in percent.');
+      }
+      const small = spot.small;
+      if (small !== undefined && (typeof small !== 'object' || !['x', 'y'].some(k => typeof small?.[k] === 'number') ||
+          ['x', 'y'].some(k => small[k] !== undefined && typeof small[k] !== 'number'))) {
+        throw new Error('small needs x and/or y in percent, for a phone.');
       }
       if (spot.end_entity !== undefined && !/^[a-z_]+\.[a-z0-9_]+$/.test(spot.end_entity)) throw new Error('end_entity must be an entity ID.');
       if (spot.humidity_entity !== undefined && !/^[a-z_]+\.[a-z0-9_]+$/.test(spot.humidity_entity)) throw new Error('humidity_entity must be an entity ID.');
@@ -2012,7 +2019,9 @@ class HouseCameraCard extends HTMLElement {
       // move_when: somewhere else while a state holds (e.g. next to the bin when it's on the driveway).
       const move = config.move_when;
       const moved = move && [].concat(move.state).map(String).includes(this.states?.[move.entity]?.state);
-      const left = (moved ? move.x ?? config.x : config.x) + '%', top = (moved ? move.y ?? config.y : config.y) + '%';
+      // small: its own place on a phone, where the bubbles are large compared to the picture. A move still wins.
+      const place = {x: config.x, y: config.y, ...(this.small ? config.small : null)};
+      const left = (moved ? move.x ?? place.x : place.x) + '%', top = (moved ? move.y ?? place.y : place.y) + '%';
       if (button.style.left !== left) button.style.left = left;
       if (button.style.top !== top) button.style.top = top;
       const entity = this.states?.[config.entity];
@@ -2160,6 +2169,15 @@ class HouseCameraCard extends HTMLElement {
     walk(section);
     if (section.shadowRoot) walk(section.shadowRoot);
     return found;
+  }
+
+  // The bubbles keep their size on a narrow picture, so some move apart there (their `small` position). Goes by the
+  // width of the picture, not the window: a phone on its side has a wide window and a small picture.
+  fitSmall() {
+    const width = this.clientWidth;
+    if (!width || this.small === width < SMALL_WIDTH) return;
+    this.small = width < SMALL_WIDTH;
+    this.renderSpots();
   }
 
   // Keep a bubble inside the picture: a long name or an extra line can push one near the edge out.
