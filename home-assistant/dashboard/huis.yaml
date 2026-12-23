@@ -1395,6 +1395,18 @@ views:
         columns: 12
       layout: horizontal
     - type: custom:mushroom-light-card
+      entity: light.tuinkamer
+      name: Tuinkamer
+      icon: mdi:greenhouse
+      show_brightness_control: true
+      use_light_color: true
+      collapsible_controls: false
+      tap_action:
+        action: toggle
+      grid_options:
+        columns: 12
+      layout: horizontal
+    - type: custom:mushroom-light-card
       entity: light.erker
       name: Erker
       icon: mdi:sofa-single-outline
@@ -1419,13 +1431,35 @@ views:
         columns: 12
       layout: horizontal
     - type: custom:mushroom-light-card
-      entity: light.kookeiland
-      name: Kookeiland
-      show_brightness_control: true
+      entity: light.hue_play_entree
+      name: Container
+      icon: mdi:trash-can
       use_light_color: true
-      collapsible_controls: true
       grid_options:
-        columns: 6
+        columns: 4
+      secondary_info: none
+      card_mod:
+        style: |
+          ha-card {
+            --spacing: 5px;
+            --icon-size: 28px;
+            --card-primary-font-size: 13px;
+          }
+    - type: custom:mushroom-light-card
+      entity: light.kerstverlichting
+      name: Kerst
+      icon: mdi:pine-tree
+      icon_color: green
+      grid_options:
+        columns: 4
+      secondary_info: none
+      card_mod:
+        style: |
+          ha-card {
+            --spacing: 5px;
+            --icon-size: 28px;
+            --card-primary-font-size: 13px;
+          }
     - type: custom:mushroom-template-card
       entity: input_boolean.laat_op
       primary: Laat op
@@ -1438,21 +1472,12 @@ views:
         action: navigate
         navigation_path: /huis-camera/bewegingssensoren
       grid_options:
-        columns: 6
-    - type: custom:mushroom-light-card
-      entity: light.hue_play_entree
-      name: Container aan straat
-      icon: mdi:trash-can
-      use_light_color: true
-      grid_options:
-        columns: 6
-    - type: custom:mushroom-light-card
-      entity: light.kerstverlichting
-      name: Kerst
-      icon: mdi:pine-tree
-      icon_color: green
-      grid_options:
-        columns: 6
+        columns: 4
+      card_mod:
+        style: |
+          .content { padding: 0 5px !important; gap: 5px !important; }
+          ha-tile-icon { --tile-icon-size: 28px; --mdc-icon-size: 18px; }
+          ha-tile-info { --tile-info-primary-font-size: 13px; }
     - type: heading
       heading: Zonwering
       icon: mdi:blinds-horizontal
@@ -2676,6 +2701,17 @@ views:
       grid_options:
         columns: 6
       name: Spot BBQ
+    - type: custom:mushroom-light-card
+      entity: light.tuinkamer
+      use_light_color: true
+      tap_action:
+        action: toggle
+      hold_action:
+        action: more-info
+      grid_options:
+        columns: 6
+      name: Tuinkamer
+      icon: mdi:greenhouse
     visibility:
     - condition: or
       conditions:

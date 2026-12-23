@@ -2070,3 +2070,44 @@
         MB vrij). Kijk de tikposities na.'' }}'
   mode: single
   max_exceeded: silent
+- id: tuinkamer_met_begane_grond
+  alias: 'Tuinkamer: aan en uit met de begane grond'
+  description: 'De tuinkamerlamp (light.tuinkamer, 433 MHz via ESPHome) gaat mee aan
+    als de begane grond aan gaat en mee uit als die uit gaat. De Hue-zone Begane grond
+    is hiervoor niet bruikbaar, want de garagelamp zit erin en die gaat op beweging
+    aan. Daarom telt dit de 17 lampen in keuken, erker, tv-hoek en de losse lampen:
+    aan bij 10 of meer lampen aan (meer dan een enkele ruimte), uit als ze allemaal
+    uit zijn. Aan zonder helderheid, dus de lamp komt op zijn eigen standaardhelderheid
+    (ingesteld in ESPHome, tuinkamer-rf).'
+  triggers:
+  - trigger: template
+    id: aan
+    for:
+      seconds: 3
+    value_template: '{{ [''light.keuken_spot_1'',''light.keuken_spot_2'',''light.keuken_spot_3'',''light.keuken_spot_4'',''light.keuken_spot_5'',''light.kookeiland_spot_1'',''light.kookeiland_spot_2'',''light.erker_spot_1'',''light.erker_spot_2'',''light.erker_spot_3'',''light.tv_hoek_spot_1'',''light.tv_hoek_spot_2'',''light.tv_hoek_spot_3'',''light.edison_speaker'',''light.on_off_plug_1'',''light.hue_iris_1'',''light.hue_iris_2'']
+      | select(''is_state'', ''on'') | list | count >= 10 }}'
+  - trigger: template
+    id: uit
+    for:
+      seconds: 2
+    value_template: '{% set l = [''light.keuken_spot_1'',''light.keuken_spot_2'',''light.keuken_spot_3'',''light.keuken_spot_4'',''light.keuken_spot_5'',''light.kookeiland_spot_1'',''light.kookeiland_spot_2'',''light.erker_spot_1'',''light.erker_spot_2'',''light.erker_spot_3'',''light.tv_hoek_spot_1'',''light.tv_hoek_spot_2'',''light.tv_hoek_spot_3'',''light.edison_speaker'',''light.on_off_plug_1'',''light.hue_iris_1'',''light.hue_iris_2'']
+      %}{{ l | select(''is_state'', ''on'') | list | count == 0 and l | select(''is_state'',
+      ''off'') | list | count >= 10 }}'
+  conditions: []
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: aan
+      sequence:
+      - action: light.turn_on
+        target:
+          entity_id: light.tuinkamer
+    - conditions:
+      - condition: trigger
+        id: uit
+      sequence:
+      - action: light.turn_off
+        target:
+          entity_id: light.tuinkamer
+  mode: queued
