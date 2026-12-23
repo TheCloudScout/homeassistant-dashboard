@@ -295,6 +295,8 @@ python3 tools/scrub.py --check .
 
 The export is read-only. It reads the dashboard, the helpers and the YAML files (through the File editor add-on), and it never touches `secrets.yaml`, the auth store or the database. Everything passes through [tools/scrub.py](tools/scrub.py) first. Names and other personal values go in `tools/scrub.local.json`, which git ignores; copy [scrub.example.json](tools/scrub.example.json) to start. Both tools refuse to run without that file (unless you pass `--no-literals`), and the export refuses to write when anything they recognise is left. They can't know every private value though, so read the diff before you commit. I keep my own copy of the literals file in OneDrive, next to the media.
 
+A hand edit skips the export, and with it the scrubbing. So there's a Claude Code 'hook' in [.claude/settings.json](.claude/settings.json): before every `git commit` and `git push` that Claude wants to run, [tools/scrub_hook.py](tools/scrub_hook.py) runs the same check, and the command is blocked while something private is still in the tree. It only watches Claude; a commit I type myself in a terminal doesn't pass through it.
+
 The tests run with `python3 -m unittest discover -s tests -t .`
 
 ## The original 2D artwork
