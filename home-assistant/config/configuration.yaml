@@ -54,7 +54,7 @@ recorder:
 
 # --- Dynamic ESS laadschema (Claude, dec 2026) -------------------------------
 # Leest de 48 geplande kwartierslots rechtstreeks van de Cerbo GX MQTT-broker
-# (<PRIVATE_IP>:1883). De victron_gx-integratie toont alleen het huidige slot.
+# (<PRIVATE_IP>:8883, TLS). De victron_gx-integratie toont alleen het huidige slot.
 # Script: /config/dess_schedule.py   Grafiek: dashboard Energie.
 command_line:
   - sensor:
