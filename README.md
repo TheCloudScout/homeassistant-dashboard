@@ -81,7 +81,7 @@ area button --> input_select.huis_gebied --> house-camera-card
 | [stills](stills), [art/masters](art/masters) | The original 2D artwork the 3D house was built from |
 | [art/world](art/world) | The Blender build and render scripts for the house |
 | [art/winter](art/winter) | The snowy version |
-| [tools](tools) | Packing, media backup, the config export and the privacy scrubber |
+| [tools](tools) | Packing, media backup, the config export, the privacy scrubber and the helper Claude signs in with |
 | [docs](docs) | Screenshots, the card reference and the original 2D card |
 
 What you won't find here are the rendered 3D videos, pictures and Blender scenes. That's about 1.2 GB of media of our actual house, and I'd rather not put that on GitHub. The original 2D artwork is the exception (about 20 MB), because everything else was built from it. They live in my OneDrive instead. [media-manifest.tsv](media-manifest.tsv) lists every file with its size and SHA-256, so I can always check the backup is complete. See [Media and backup](#media-and-backup) below.
@@ -164,7 +164,7 @@ All of this came together in about ten days (28 November to 7 December 2026), mo
 
 ### Claude (mostly Opus 5.5): everything inside Home Assistant
 
-- **Its own user.** Claude has its own admin user in my Home Assistant, called 'Claude', and works directly over the websocket API. The logbook shows exactly what it changed, and it's never my account.
+- **Its own user.** Claude has its own admin user in my Home Assistant, called 'Claude', and works directly over the websocket API. The logbook shows exactly what it changed, and it's never my account. How it signs in is described [further down](#how-claude-signs-in).
 - **Design first.** Every feature started with a short design doc and a plan before anything was touched. I have almost twenty of them by now. That's where you catch things like "wait, tapping on my phone shouldn't move the wall panel's view" (which is why `user_entities` exists).
 - **A backup before every change.** It saved a copy of whatever it was about to change. That added up to 224 backup files in ten days, which is half the reason this repo exists. 😅
 - **What it built:**
@@ -184,7 +184,7 @@ All of this came together in about ten days (28 November to 7 December 2026), mo
 
 - **Start with photos.** Lots of them, from every side, plus a numbered photo key so you can say "photo 12 shows the gate".
 - **Settle the look in 2D first.** It's cheap to iterate on, and it becomes the target for the 3D scene.
-- **Give your AI its own Home Assistant user**, and ask for a backup before every change. Trust me on this one.
+- **Give your AI its own Home Assistant user**, and ask for a backup before every change. Trust me on this one. (And give that user a second factor, see [How Claude signs in](#how-claude-signs-in).)
 - **Ask for a design before code.** Ten minutes of reading saves an evening of undoing.
 - **Fork this repo.** Point Codex at [art/world](art/world) and your own photos, and Claude at [home-assistant](home-assistant) and [docs/camera-card.md](docs/camera-card.md). Swap the house, keep the plumbing.
 
@@ -283,15 +283,37 @@ python3 tools/media.py prune     # delete local copies that are safely in OneDri
 
 `push` never deletes anything. `prune` only removes a local file after it has checked the OneDrive copy is byte-for-byte the same. Set `HA_MEDIA_ROOT` to use another folder.
 
+## How Claude signs in
+
+Claude needs a way into Home Assistant, and for the first weeks that way was a bit sloppy. When I asked Claude to review it, it found 26 valid tokens for its own user (every login left one behind) and a token file that happily synced to iCloud. 😅 So we cleaned it up:
+
+- **A dedicated user.** 'Claude' is an admin (dashboards and the File editor need that), but it's marked 'local only', so it's useless from outside my network.
+- **A second factor.** The user has the authenticator app turned on. A password alone gets you nowhere.
+- **No token file.** [tools/ha.py](tools/ha.py) keeps the token in the macOS Keychain. There's exactly one, every Claude session shares it, and a new login revokes the one it replaces.
+- **I log in, Claude doesn't.** The password and the one-time code come straight from 1Password (with Touch ID), so Claude never sees either of them.
+
+```sh
+cp tools/ha.env.example tools/ha.env    # two 1Password references, no secrets. Fill in your vault and item
+export HA_URL=http://<HA_HOST>:8123
+op run --env-file tools/ha.env -- python3 tools/ha.py login
+python3 tools/ha.py status              # who am I, where's the token, how many are there
+```
+
+No 1Password? Then `python3 tools/ha.py login` simply asks for the password and the code. `tokens` lists the logins of the user, `prune` removes the leftovers and `logout` revokes the current one (`status`, `tokens` and `prune` need `pip install websocket-client`). Scripts just `import ha` and call `ha.rest()` or `ha.WS()`.
+
+It's not perfect. It only works on a Mac, the traffic on my own network is still plain HTTP, and Home Assistant has no role smaller than 'admin' for this kind of work. The helper does come with its own tests, in [tests/test_ha_auth.py](tests/test_ha_auth.py).
+
 ## Refreshing the config backup
 
 The files in [home-assistant/dashboard](home-assistant/dashboard) and [home-assistant/config](home-assistant/config) are an export from my live Home Assistant. To refresh them:
 
 ```sh
 pip install websocket-client pyyaml
-HA_URL=http://<HA_HOST>:8123 HA_TOKEN=<long-lived token> python3 tools/export_ha.py
+HA_URL=http://<HA_HOST>:8123 python3 tools/export_ha.py
 python3 tools/scrub.py --check .
 ```
+
+The export takes a short-lived token from the Keychain, so log in first (see [How Claude signs in](#how-claude-signs-in)). Not on a Mac? Pass a long-lived token as `HA_TOKEN` instead.
 
 The export is read-only. It reads the dashboard, the helpers and the YAML files (through the File editor add-on), and it never touches `secrets.yaml`, the auth store or the database. Everything passes through [tools/scrub.py](tools/scrub.py) first. Names and other personal values go in `tools/scrub.local.json`, which git ignores; copy [scrub.example.json](tools/scrub.example.json) to start. Both tools refuse to run without that file (unless you pass `--no-literals`), and the export refuses to write when anything they recognise is left. They can't know every private value though, so read the diff before you commit. I keep my own copy of the literals file in OneDrive, next to the media.
 

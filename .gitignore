@@ -24,6 +24,7 @@
 
 # Local only
 tools/scrub.local.json
+tools/ha.env
 *.local.*
 .superpowers/
 

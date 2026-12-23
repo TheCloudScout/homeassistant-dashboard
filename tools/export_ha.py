@@ -8,7 +8,10 @@ Every file passes through tools/scrub.py, and the export is only written when no
 private is left.
 
     pip install websocket-client pyyaml
-    HA_URL=http://<HA_HOST>:8123 HA_TOKEN=<long-lived token> python3 tools/export_ha.py
+    HA_URL=http://<HA_HOST>:8123 python3 tools/export_ha.py
+
+The token: on a Mac, log in once with tools/ha.py and the export takes a short-lived token from the
+Keychain. Anywhere else, pass a long-lived token as HA_TOKEN or --token.
 
 The YAML files are read through the File editor add-on, so that add-on must be installed.
 """
@@ -192,6 +195,13 @@ def export(url: str, token: str, out: Path, literals: dict) -> int:  # scrub:all
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def helper_token(url: str) -> str:
+    """A short-lived access token from tools/ha.py (macOS Keychain), for when no token is given."""
+    os.environ["HA_URL"] = url  # the helper reads its server address from here when it is imported
+    import ha
+    return ha.token()
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--url", default=os.environ.get("HA_URL"))
@@ -200,12 +210,16 @@ def main(argv=None) -> int:
     ap.add_argument("--scrub", type=Path, default=scrub.LOCAL, help="literal replacements (git-ignored)")
     ap.add_argument("--no-literals", action="store_true", help="use the built-in scrub rules only")
     a = ap.parse_args(argv)
-    if not a.url or not a.token:
-        ap.error("set HA_URL and HA_TOKEN, or pass --url and --token")
+    if not a.url:
+        ap.error("set HA_URL, or pass --url")
+    try:
+        token = a.token or helper_token(a.url)
+    except OSError as e:
+        ap.error(f"no token: set HA_TOKEN or pass --token (the Keychain helper tools/ha.py could not give one: {e})")
     literals = scrub.literals_or_exit(a.scrub, a.no_literals, "export")
     if literals is None:
         return 2
-    return export(a.url, a.token, a.out, literals)
+    return export(a.url, token, a.out, literals)
 
 
 if __name__ == "__main__":
