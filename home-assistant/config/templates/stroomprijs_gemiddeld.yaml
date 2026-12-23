@@ -14,6 +14,8 @@
 #   - solar is free; export is taken from solar first, the rest from the battery
 #   - grid energy that doesn't go to the house or the car goes into the battery, at the price of that hour. A discharge
 #     takes the same share of the battery's cost as of its contents, so losses are paid by what comes out
+#   - what the battery held when it was switched on (3 Dec 2026, 27%) is free: it was never bought. Until 23 Dec 2026
+#     it counted at that hour's price, EUR 1.14 in a price spike, which put EUR 9.91 too much on December
 #   - within an hour the house and the car get the same mix of grid, solar and battery
 #   - what exported energy earns is not counted, but the cost of exported battery energy leaves with it
 # Attributes: maanden {yyyy-mm: [house kWh, EUR without battery and solar, real EUR, the same three for the car]},
@@ -133,8 +135,7 @@
             {%- set accu_uit = d.bout * 0.95 if victron else 0 -%}
             {%- set accu_weg = [d.exp - zon_weg, accu_uit] | min -%}
             {%- set net_direct = [[gebruik - (zon - zon_weg) - (accu_uit - accu_weg), 0] | max, d.imp] | min if victron else d.imp -%}
-            {#- The battery's cost: what it held at the start counts at that hour's price. -#}
-            {%- if n.accu is not number and victron -%}{%- set n.accu = inhoud / 100 * 32 * n.p -%}{%- endif -%}
+            {#- The battery's cost. What it held at the start is free: nobody bought it. -#}
             {%- set accu = (n.accu or 0) + (d.imp - net_direct) * n.p -%}
             {%- set eruit = accu * ([d.bout / (inhoud / 100 * 32 + d.bout / 2), 1] | min) if victron and d.bout > 0 else 0 -%}
             {%- if victron -%}{%- set n.accu = accu - eruit -%}{%- endif -%}
