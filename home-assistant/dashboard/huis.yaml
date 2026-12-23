@@ -4269,10 +4269,11 @@ views:
       cards:
       - type: custom:mushroom-template-card
         entity: sensor.stroomprijs_gemiddeld
-        primary: '{% set k = states(''input_select.stroomprijs_gemiddelde'') | lower | replace('' '', ''_'') %}{% set g = state_attr(''sensor.stroomprijs_gemiddeld'', k) %}{{ ''€ '' ~ (''%.3f'' | format(g.prijs) | replace(''.'', '','')) if g and g.prijs is number else ''Geen gegevens'' }}'
+        primary: '{% set k = states(''input_select.stroomprijs_gemiddelde'') | lower | replace('' '', ''_'') %}{% set g = state_attr(''sensor.stroomprijs_maand'' if k.startswith(''maand_'') else ''sensor.stroomprijs_gemiddeld'', k) %}{{ ''€ '' ~ (''%.3f'' | format(g.prijs) | replace(''.'', '','')) if g and g.prijs is number else ''Geen gegevens'' }}'
         secondary: |-
-          {% set k = states('input_select.stroomprijs_gemiddelde') | lower | replace(' ', '_') %}{% set g = state_attr('sensor.stroomprijs_gemiddeld', k) %}{% if g %}Per kWh, {{ g.tekst }}{% if g.werkelijk is number and k != 'vorige_maand_markt' %}
-          Werkelijk € {{ '%.3f' | format(g.werkelijk) | replace('.', ',') }} {{ 'met batterij en zon' if k in ['vorige_maand_huis', 'vorige_maand_auto'] else 'voor huis en auto' }}{% endif %}{% else %}Nog niet berekend{% endif %}
+          {% set k = states('input_select.stroomprijs_gemiddelde') | lower | replace(' ', '_') %}{% set g = state_attr('sensor.stroomprijs_maand' if k.startswith('maand_') else 'sensor.stroomprijs_gemiddeld', k) %}{% if g %}Per kWh, {{ g.tekst }}{% if g.werkelijk is number %}
+          Werkelijk € {{ '%.3f' | format(g.werkelijk) | replace('.', ',') }} {{ 'met batterij en zon' if k in ['maand_huis', 'maand_auto'] else 'voor huis en auto' }}{% elif g.mediaan is number %}
+          Mediaan € {{ '%.3f' | format(g.mediaan) | replace('.', ',') }}{% endif %}{% else %}Nog niet berekend{% endif %}
         multiline_secondary: true
         icon: mdi:cash-clock
         color: blue
@@ -4381,26 +4382,61 @@ views:
           action: none
         card_mod:
           style: 'ha-card { height: 104px !important; {% if is_state(''input_select.stroomprijs_gemiddelde'', ''Dit jaar'') %}border-color: var(--blue-color, #2196f3) !important; background: color-mix(in srgb, var(--blue-color, #2196f3) 12%, var(--ha-card-background, var(--card-background-color))) !important;{% endif %} }'
-      - type: custom:mushroom-template-card
-        primary: '{{ [''jan'', ''feb'', ''mrt'', ''apr'', ''mei'', ''jun'', ''jul'', ''aug'', ''sep'', ''okt'', ''nov'', ''dec''][(now().replace(day=1) - timedelta(days=1)).month - 1] | capitalize }}'
-        secondary: '{{ (now().replace(day=1) - timedelta(days=1)).year }}'
-        icon: mdi:calendar-arrow-left
-        color: disabled
-        vertical: true
-        tap_action:
-          action: none
-        hold_action:
-          action: none
-        double_tap_action:
-          action: none
-        card_mod:
-          style: 'ha-card { height: 104px !important; background: none !important; border-color: transparent !important; box-shadow: none !important; }'
+      - type: horizontal-stack
+        cards:
+        - type: custom:mushroom-template-card
+          entity: sensor.stroomprijs_maand
+          icon: mdi:chevron-left
+          color: blue
+          vertical: true
+          tap_action:
+            action: perform-action
+            perform_action: script.stroomprijs_maand_stap
+            data:
+              richting: eerder
+          hold_action:
+            action: none
+          double_tap_action:
+            action: none
+          card_mod:
+            style: 'ha-card { height: 104px !important; background: none !important; border-color: transparent !important; box-shadow: none !important; {% if not state_attr(''sensor.stroomprijs_maand'', ''eerder'') %}visibility: hidden; pointer-events: none;{% endif %} }'
+        - type: custom:mushroom-template-card
+          entity: sensor.stroomprijs_maand
+          primary: '{{ state_attr(''sensor.stroomprijs_maand'', ''kort'') or ''-'' }}'
+          secondary: '{{ state_attr(''sensor.stroomprijs_maand'', ''jaar'') or '''' }}'
+          icon: mdi:calendar-month
+          color: disabled
+          vertical: true
+          tap_action:
+            action: none
+          hold_action:
+            action: none
+          double_tap_action:
+            action: none
+          card_mod:
+            style: 'ha-card { height: 104px !important; background: none !important; border-color: transparent !important; box-shadow: none !important; margin: 0 -18px; pointer-events: none; }'
+        - type: custom:mushroom-template-card
+          entity: sensor.stroomprijs_maand
+          icon: mdi:chevron-right
+          color: blue
+          vertical: true
+          tap_action:
+            action: perform-action
+            perform_action: script.stroomprijs_maand_stap
+            data:
+              richting: later
+          hold_action:
+            action: none
+          double_tap_action:
+            action: none
+          card_mod:
+            style: 'ha-card { height: 104px !important; background: none !important; border-color: transparent !important; box-shadow: none !important; {% if not state_attr(''sensor.stroomprijs_maand'', ''later'') %}visibility: hidden; pointer-events: none;{% endif %} }'
       - type: custom:mushroom-template-card
         entity: input_select.stroomprijs_gemiddelde
         primary: Markt
-        secondary: '{% set g = state_attr(''sensor.stroomprijs_gemiddeld'', ''vorige_maand_markt'') %}{{ ''€ '' ~ (''%.3f'' | format(g.prijs) | replace(''.'', '','')) if g and g.prijs is number else ''-'' }}'
+        secondary: '{% set g = state_attr(''sensor.stroomprijs_maand'', ''maand_markt'') %}{{ ''€ '' ~ (''%.3f'' | format(g.prijs) | replace(''.'', '','')) if g and g.prijs is number else ''-'' }}'
         icon: mdi:chart-line
-        color: '{{ ''blue'' if is_state(''input_select.stroomprijs_gemiddelde'', ''Vorige maand markt'') else ''disabled'' }}'
+        color: '{{ ''blue'' if is_state(''input_select.stroomprijs_gemiddelde'', ''Maand markt'') else ''disabled'' }}'
         vertical: true
         tap_action:
           action: perform-action
@@ -4408,19 +4444,19 @@ views:
           target:
             entity_id: input_select.stroomprijs_gemiddelde
           data:
-            option: Vorige maand markt
+            option: Maand markt
         hold_action:
           action: none
         double_tap_action:
           action: none
         card_mod:
-          style: 'ha-card { height: 104px !important; {% if is_state(''input_select.stroomprijs_gemiddelde'', ''Vorige maand markt'') %}border-color: var(--blue-color, #2196f3) !important; background: color-mix(in srgb, var(--blue-color, #2196f3) 12%, var(--ha-card-background, var(--card-background-color))) !important;{% endif %} }'
+          style: 'ha-card { height: 104px !important; {% if is_state(''input_select.stroomprijs_gemiddelde'', ''Maand markt'') %}border-color: var(--blue-color, #2196f3) !important; background: color-mix(in srgb, var(--blue-color, #2196f3) 12%, var(--ha-card-background, var(--card-background-color))) !important;{% endif %} }'
       - type: custom:mushroom-template-card
         entity: input_select.stroomprijs_gemiddelde
         primary: Huis
-        secondary: '{% set g = state_attr(''sensor.stroomprijs_gemiddeld'', ''vorige_maand_huis'') %}{{ ''€ '' ~ (''%.3f'' | format(g.prijs) | replace(''.'', '','')) if g and g.prijs is number else ''-'' }}'
+        secondary: '{% set g = state_attr(''sensor.stroomprijs_maand'', ''maand_huis'') %}{{ ''€ '' ~ (''%.3f'' | format(g.prijs) | replace(''.'', '','')) if g and g.prijs is number else ''-'' }}'
         icon: mdi:home-lightning-bolt-outline
-        color: '{{ ''blue'' if is_state(''input_select.stroomprijs_gemiddelde'', ''Vorige maand huis'') else ''disabled'' }}'
+        color: '{{ ''blue'' if is_state(''input_select.stroomprijs_gemiddelde'', ''Maand huis'') else ''disabled'' }}'
         vertical: true
         tap_action:
           action: perform-action
@@ -4428,19 +4464,19 @@ views:
           target:
             entity_id: input_select.stroomprijs_gemiddelde
           data:
-            option: Vorige maand huis
+            option: Maand huis
         hold_action:
           action: none
         double_tap_action:
           action: none
         card_mod:
-          style: 'ha-card { height: 104px !important; {% if is_state(''input_select.stroomprijs_gemiddelde'', ''Vorige maand huis'') %}border-color: var(--blue-color, #2196f3) !important; background: color-mix(in srgb, var(--blue-color, #2196f3) 12%, var(--ha-card-background, var(--card-background-color))) !important;{% endif %} }'
+          style: 'ha-card { height: 104px !important; {% if is_state(''input_select.stroomprijs_gemiddelde'', ''Maand huis'') %}border-color: var(--blue-color, #2196f3) !important; background: color-mix(in srgb, var(--blue-color, #2196f3) 12%, var(--ha-card-background, var(--card-background-color))) !important;{% endif %} }'
       - type: custom:mushroom-template-card
         entity: input_select.stroomprijs_gemiddelde
         primary: Auto
-        secondary: '{% set g = state_attr(''sensor.stroomprijs_gemiddeld'', ''vorige_maand_auto'') %}{{ ''€ '' ~ (''%.3f'' | format(g.prijs) | replace(''.'', '','')) if g and g.prijs is number else ''-'' }}'
+        secondary: '{% set g = state_attr(''sensor.stroomprijs_maand'', ''maand_auto'') %}{{ ''€ '' ~ (''%.3f'' | format(g.prijs) | replace(''.'', '','')) if g and g.prijs is number else ''-'' }}'
         icon: mdi:car-electric
-        color: '{{ ''blue'' if is_state(''input_select.stroomprijs_gemiddelde'', ''Vorige maand auto'') else ''disabled'' }}'
+        color: '{{ ''blue'' if is_state(''input_select.stroomprijs_gemiddelde'', ''Maand auto'') else ''disabled'' }}'
         vertical: true
         tap_action:
           action: perform-action
@@ -4448,13 +4484,13 @@ views:
           target:
             entity_id: input_select.stroomprijs_gemiddelde
           data:
-            option: Vorige maand auto
+            option: Maand auto
         hold_action:
           action: none
         double_tap_action:
           action: none
         card_mod:
-          style: 'ha-card { height: 104px !important; {% if is_state(''input_select.stroomprijs_gemiddelde'', ''Vorige maand auto'') %}border-color: var(--blue-color, #2196f3) !important; background: color-mix(in srgb, var(--blue-color, #2196f3) 12%, var(--ha-card-background, var(--card-background-color))) !important;{% endif %} }'
+          style: 'ha-card { height: 104px !important; {% if is_state(''input_select.stroomprijs_gemiddelde'', ''Maand auto'') %}border-color: var(--blue-color, #2196f3) !important; background: color-mix(in srgb, var(--blue-color, #2196f3) 12%, var(--ha-card-background, var(--card-background-color))) !important;{% endif %} }'
     visibility:
     - condition: or
       conditions:

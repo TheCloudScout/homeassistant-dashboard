@@ -1,11 +1,14 @@
 # Stroomprijs gemiddeld (built 22 Dec 2026 for the price counter under 'Dynamic ESS' on Huis): average electricity prices
 # (all-in, EUR/kWh) over seven choices, picked with input_select.stroomprijs_gemiddelde. The attribute names are the
-# options in lower case with underscores. Each holds:
+# options in lower case with underscores. The three 'Maand' options are in sensor.stroomprijs_maand (at the bottom), for
+# the month picked with the arrows; attribute maanden here holds them for every month with data, as {yyyy-mm: {...}}.
+# Each holds:
 #   prijs      what the Zonneplan price comes down to without battery and solar panels (none without data)
-#                sinds_start, 24_uur, 365_dagen, dit_jaar, vorige_maand_markt   plain average of the hourly prices
-#                vorige_maand_huis   each hour's price weighted by what the house used then, without the car
-#                vorige_maand_auto   the same for the car charger
+#                sinds_start, 24_uur, 365_dagen, dit_jaar, maand_markt   plain average of the hourly prices
+#                maand_huis   each hour's price weighted by what the house used then, without the car
+#                maand_auto   the same for the car charger
 #   werkelijk  what a used kWh really cost, with battery and solar (house and car together, or only the house or the car)
+#   mediaan    only maand_markt: the middle one of the hourly prices, half of the hours were cheaper
 #   tekst      what it covers
 # 'werkelijk' comes from sensor.stroom_kostprijs, a ledger that books every hour once:
 #   - solar is free; export is taken from solar first, the rest from the battery
@@ -42,12 +45,13 @@
       response_variable: per_uur
     - action: recorder.get_statistics
       data:
-        start_time: "{{ (today_at().replace(day=1) - timedelta(days=1)).replace(day=1).isoformat() }}"
-        end_time: "{{ today_at().replace(day=1).isoformat() }}"
+        start_time: >-
+          {{ (today_at().replace(day=1) - timedelta(days=1)).replace(day=1).isoformat()
+             if state_attr('sensor.stroomprijs_gemiddeld', 'maanden') else '2026-11-28T00:00:00+01:00' }}
         statistic_ids: sensor.zonneplan_current_quarter_hourly_electricity_tariff
         period: hour
         types: mean
-      response_variable: vorige_maand
+      response_variable: per_maand
     - action: recorder.get_statistics
       data:
         start_time: "{{ as_datetime(state_attr('sensor.stroom_kostprijs', 'tot') or '2026-11-28T21:00:00+00:00').isoformat() }}"
@@ -184,18 +188,31 @@
           {%- endfor -%}
           {%- set u = per_uur.statistics.get(q, []) | map(attribute='mean') | select('number') | list -%}
           {%- set ns.uit = dict(ns.uit, **{'24_uur': {'prijs': (u | average) | round(4) if u else none, 'werkelijk': echt.v['24_uur'], 'tekst': 'laatste 24 uur'}}) -%}
-          {#- The previous calendar month. -#}
-          {%- set eerste = (vandaag.replace(day=1) - timedelta(days=1)).replace(day=1) -%}
-          {%- set maand = maanden[eerste.month - 1] ~ ' ' ~ eerste.year -%}
-          {%- set mk = vorige_maand.statistics.get(q, []) | map(attribute='mean') | select('number') | list -%}
-          {%- set b = boek.maanden.get(eerste.strftime('%Y-%m'), [0, 0, 0, 0, 0, 0]) -%}
-          {%- set ns.uit = dict(ns.uit, **{
-                'vorige_maand_markt': {'prijs': (mk | average) | round(4) if mk else none,
-                  'werkelijk': ((b[2] + b[5]) / (b[0] + b[3])) | round(4) if b[0] + b[3] > 0 else none, 'tekst': maand},
-                'vorige_maand_huis': {'prijs': (b[1] / b[0]) | round(4) if b[0] > 0 else none, 'werkelijk': (b[2] / b[0]) | round(4) if b[0] > 0 else none,
-                  'tekst': maand ~ ', ' ~ b[0] | round(0) | int ~ ' kWh'},
-                'vorige_maand_auto': {'prijs': (b[4] / b[3]) | round(4) if b[3] > 0 else none, 'werkelijk': (b[5] / b[3]) | round(4) if b[3] > 0 else none,
-                  'tekst': maand ~ (', ' ~ b[3] | round(0) | int ~ ' kWh' if b[3] > 0 else ', niet gemeten')}}) -%}
+          {#- Every month with data. Only the last two are read again, older market prices are kept as they are. -#}
+          {%- set oud = state_attr('sensor.stroomprijs_gemiddeld', 'maanden') or {} -%}
+          {%- set vorige = (vandaag.replace(day=1) - timedelta(days=1)).strftime('%Y-%m') -%}
+          {%- set mnd = namespace(uit={}) -%}
+          {%- for m, b in boek.maanden.items() | sort(attribute=0) -%}
+            {%- set j = m[:4] | int -%}{%- set i = m[5:] | int -%}
+            {%- set van = today_at().replace(year=j, month=i, day=1) -%}
+            {%- set tot = van.replace(year=j + i // 12, month=i % 12 + 1) -%}
+            {%- set markt = namespace(v=oud.get(m, {}).get('maand_markt')) -%}
+            {%- set tekst = maanden[i - 1] ~ ' ' ~ j ~ (' tot nu' if m == now().strftime('%Y-%m') else '') -%}
+            {%- if m >= vorige or not markt.v -%}
+              {%- set p = namespace(l=[]) -%}
+              {%- for r in per_maand.statistics.get(q, []) if r.mean is number and van <= as_datetime(r.start) < tot -%}
+                {%- set p.l = p.l + [r.mean] -%}
+              {%- endfor -%}
+              {%- set markt.v = {'prijs': (p.l | average) | round(4) if p.l else none, 'mediaan': (p.l | median) | round(4) if p.l else none} -%}
+            {%- endif -%}
+            {%- set mnd.uit = dict(mnd.uit, **{m: {
+                  'maand_markt': dict(markt.v, tekst=tekst),
+                  'maand_huis': {'prijs': (b[1] / b[0]) | round(4) if b[0] > 0 else none, 'werkelijk': (b[2] / b[0]) | round(4) if b[0] > 0 else none,
+                    'tekst': tekst ~ ', ' ~ b[0] | round(0) | int ~ ' kWh'},
+                  'maand_auto': {'prijs': (b[4] / b[3]) | round(4) if b[3] > 0 else none, 'werkelijk': (b[5] / b[3]) | round(4) if b[3] > 0 else none,
+                    'tekst': tekst ~ (', ' ~ b[3] | round(0) | int ~ ' kWh' if b[3] > 0 else ', niet gemeten')}}}) -%}
+          {%- endfor -%}
+          {%- set ns.uit = dict(ns.uit, maanden=mnd.uit) -%}
           {{ ns.uit }}
   sensor:
     - name: Stroomprijs gemiddeld
@@ -209,9 +226,7 @@
         24_uur: "{{ gem['24_uur'] }}"
         365_dagen: "{{ gem['365_dagen'] }}"
         dit_jaar: "{{ gem.dit_jaar }}"
-        vorige_maand_markt: "{{ gem.vorige_maand_markt }}"
-        vorige_maand_huis: "{{ gem.vorige_maand_huis }}"
-        vorige_maand_auto: "{{ gem.vorige_maand_auto }}"
+        maanden: "{{ gem.maanden }}"
     - name: Stroom kostprijs
       unique_id: stroom_kostprijs
       icon: mdi:book-clock-outline
@@ -224,3 +239,41 @@
         maanden: "{{ boek.maanden }}"
         dagen: "{{ boek.dagen }}"
         uren: "{{ boek.uren }}"
+
+# Stroomprijs maand: the month picked with the arrows on the month tile. input_number.stroomprijs_maanden_terug counts back
+# from now (0 is this month, 1 the previous one), so the choice moves along when a new month starts. eerder and later say
+# if there is a month with data on that side; script.stroomprijs_maand_stap does the step.
+- triggers:
+    - trigger: state
+      entity_id:
+        - input_number.stroomprijs_maanden_terug
+        - sensor.stroomprijs_gemiddeld
+    - trigger: time
+      at: "00:00:00"
+    - trigger: homeassistant
+      event: start
+    - trigger: event
+      event_type: event_template_reloaded
+  actions:
+    - variables:
+        gekozen: >-
+          {%- set data = state_attr('sensor.stroomprijs_gemiddeld', 'maanden') or {} -%}
+          {%- set nu = now().year * 12 + now().month - 1 - states('input_number.stroomprijs_maanden_terug') | int(1) -%}
+          {%- set k = namespace(l=[]) -%}
+          {%- for n in [nu - 1, nu, nu + 1] -%}{%- set k.l = k.l + ['%04d-%02d' | format(n // 12, n % 12 + 1)] -%}{%- endfor -%}
+          {{ {'maand': k.l[1], 'jaar': nu // 12, 'eerder': k.l[0] in data, 'later': k.l[2] in data,
+              'kort': ['Jan', 'Feb', 'Mrt', 'Apr', 'Mei', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dec'][nu % 12],
+              'data': data.get(k.l[1], {})} }}
+  sensor:
+    - name: Stroomprijs maand
+      unique_id: stroomprijs_maand
+      icon: mdi:calendar-month
+      state: "{{ gekozen.maand }}"
+      attributes:
+        kort: "{{ gekozen.kort }}"
+        jaar: "{{ gekozen.jaar }}"
+        eerder: "{{ gekozen.eerder }}"
+        later: "{{ gekozen.later }}"
+        maand_markt: "{{ gekozen.data.get('maand_markt') }}"
+        maand_huis: "{{ gekozen.data.get('maand_huis') }}"
+        maand_auto: "{{ gekozen.data.get('maand_auto') }}"

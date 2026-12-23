@@ -1320,3 +1320,32 @@ lange_rit_agenda_bijwerken:
           name: Lange rit agenda
           message: '{{ repeat.item }}'
           entity_id: sensor.lange_rit_agenda
+stroomprijs_maand_stap:
+  alias: Stroomprijs maand wisselen
+  description: Zet de maand van Markt, Huis en Auto een maand terug of vooruit, alleen
+    als er van die maand gegevens zijn (attribuut maanden van sensor.stroomprijs_gemiddeld).
+  icon: mdi:calendar-arrow-left
+  mode: queued
+  fields:
+    richting:
+      name: Richting
+      required: true
+      selector:
+        select:
+          options:
+          - eerder
+          - later
+  sequence:
+  - variables:
+      terug: '{{ states(''input_number.stroomprijs_maanden_terug'') | int(1) + (1
+        if richting == ''eerder'' else -1) }}'
+      maand: '{% set n = now().year * 12 + now().month - 1 - terug %}{{ ''%04d-%02d''
+        | format(n // 12, n % 12 + 1) }}'
+  - condition: template
+    value_template: '{{ terug >= 0 and maand in (state_attr(''sensor.stroomprijs_gemiddeld'',
+      ''maanden'') or {}) }}'
+  - action: input_number.set_value
+    target:
+      entity_id: input_number.stroomprijs_maanden_terug
+    data:
+      value: '{{ terug }}'

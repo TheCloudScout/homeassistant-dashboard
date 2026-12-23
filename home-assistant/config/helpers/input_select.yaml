@@ -102,9 +102,9 @@ input_select:
     - 24 uur
     - 365 dagen
     - Dit jaar
-    - Vorige maand markt
-    - Vorige maand huis
-    - Vorige maand auto
+    - Maand markt
+    - Maand huis
+    - Maand auto
   zonprognose_bron:
     name: Zonprognose bron
     options:
