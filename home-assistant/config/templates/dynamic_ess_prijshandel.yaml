@@ -93,6 +93,9 @@
 # Dynamic ESS plan (sensor.dynamic_ess_plan, 12 hours ahead), for the card next to the battery card on Huis.
 # State: laden / ontladen / niets (nothing in the plan) / onbekend (no plan) / uit (Dynamic ESS off).
 # Attributes: start and eind (HH:MM, local), doel (target SoC at the end), bezig (the window is running now), plan_tot.
+# momenten (added 23 Dec 2026, Koos read "laden tot 19%" as the whole night and later saw only a small discharge while
+# the plan went on to 100%): every charge and discharge in the plan as a whole, for the list on the tile. Each is
+# {soort: laden / ontladen, start: HH:MM or 'nu', eind: HH:MM, doel: target SoC at its top or bottom}.
 - trigger:
     - trigger: state
       entity_id:
@@ -113,7 +116,8 @@
       {%- set p = states('sensor.thuisbatterij_vermogen') | float(0) -%}
       {#- A window: slots where the plan's target SoC rises by at least 1 point (laden) or falls by at least 3 (ontladen: faster
           than the house alone, so Dynamic ESS sells). Flat slots in between (up to an hour) keep the window open. -#}
-      {%- set ns = namespace(prev=soc, kind=none, start=none, eind=none, doel=none, bezig=false, gap=0, done=false, tot=none) -%}
+      {%- set ns = namespace(prev=soc, kind=none, start=none, eind=none, doel=none, bezig=false, gap=0, done=false, tot=none,
+                             m=[], zd=0, zs=none, zx=none, zxt=none, zh=none, zlo=none, zhi=none, zloh=none, zhih=none) -%}
       {%- for s in sl if s.ts is number and s.soc is number -%}
         {%- set ns.tot = s.ts + s.min * 60 -%}
         {%- if not ns.done and s.ts + s.min * 60 > t -%}
@@ -132,18 +136,61 @@
             {%- if ns.gap > 4 -%}{%- set ns.done = true -%}{%- endif -%}
           {%- endif -%}
         {%- endif -%}
+        {#- The moments: the plan's target SoC cut at its turning points. A moment runs from where the battery leaves its
+            last top or bottom (zs) to the next top or bottom (zx, first reached at zxt), pauses and dips under 5 points
+            included; only a move of 5 points back starts the next one, from the last quarter still within a point of
+            that top or bottom (zh). Before the first one, zlo and zhi are the lowest and highest target so far, counted
+            from the battery's own level now. Differences are rounded: 16.1 - 1 is not 15.1 in floats. -#}
+        {%- if s.ts + s.min * 60 > t -%}
+          {%- set e = s.ts + s.min * 60 -%}
+          {%- if ns.zlo is none -%}
+            {%- set r0 = soc if soc is number else s.soc -%}
+            {%- set ns.zlo = r0 -%}{%- set ns.zhi = r0 -%}{%- set ns.zloh = t -%}{%- set ns.zhih = t -%}
+          {%- endif -%}
+          {%- if ns.zd == 0 -%}
+            {%- set op = (s.soc - ns.zlo) | round(1) -%}
+            {%- set neer = (ns.zhi - s.soc) | round(1) -%}
+            {%- if op >= 5 or neer >= 5 -%}
+              {%- set ns.zd = 1 if op >= 5 else -1 -%}{%- set ns.zs = ns.zloh if op >= 5 else ns.zhih -%}
+              {%- set ns.zx = s.soc -%}{%- set ns.zxt = e -%}{%- set ns.zh = e -%}
+            {%- else -%}
+              {%- if op < 0 -%}{%- set ns.zlo = s.soc -%}{%- endif -%}
+              {%- if op <= 1 -%}{%- set ns.zloh = e -%}{%- endif -%}
+              {%- if neer < 0 -%}{%- set ns.zhi = s.soc -%}{%- endif -%}
+              {%- if neer <= 1 -%}{%- set ns.zhih = e -%}{%- endif -%}
+            {%- endif -%}
+          {%- else -%}
+            {#- verder: how far past the top or bottom this slot goes; terug: how far it has come back from it. -#}
+            {%- set verder = ((s.soc - ns.zx) * ns.zd) | round(1) -%}
+            {%- if verder > 0 -%}
+              {%- set ns.zx = s.soc -%}{%- set ns.zxt = e -%}{%- set ns.zh = e -%}
+            {%- elif verder >= -1 -%}
+              {%- set ns.zh = e -%}
+            {%- elif verder <= -5 -%}
+              {%- set ns.m = ns.m + [[ns.zd, ns.zs, ns.zxt, ns.zx]] -%}
+              {%- set ns.zd = 0 - ns.zd -%}{%- set ns.zs = ns.zh -%}{%- set ns.zx = s.soc -%}{%- set ns.zxt = e -%}{%- set ns.zh = e -%}
+            {%- endif -%}
+          {%- endif -%}
+        {%- endif -%}
         {%- set ns.prev = s.soc -%}
       {%- endfor -%}
+      {%- if ns.zd != 0 -%}{%- set ns.m = ns.m + [[ns.zd, ns.zs, ns.zxt, ns.zx]] -%}{%- endif -%}
       {#- Already running: the window's first slot is the current one, or it starts within 15 minutes while the battery is
           already moving that way (a short pause inside a long charge window). -#}
       {%- set bezig = ns.kind is not none and (ns.bezig or (ns.start - t < 900 and (p > 300 if ns.kind == 'laden' else p < -300))) -%}
       {%- set hm = '%H:%M' -%}
+      {%- set mm = namespace(l=[]) -%}
+      {%- for m in ns.m -%}
+        {%- set mm.l = mm.l + [{'soort': 'laden' if m[0] == 1 else 'ontladen', 'start': 'nu' if m[1] <= t else m[1] | timestamp_custom(hm),
+                                'eind': m[2] | timestamp_custom(hm), 'doel': m[3] | round(0) | int}] -%}
+      {%- endfor -%}
       {{ {'actie': 'uit' if modus == 'off' else 'onbekend' if ns.tot is none else ns.kind or 'niets',
           'bezig': bezig,
           'start': ns.start | timestamp_custom(hm) if ns.start else none,
           'eind': ns.eind | timestamp_custom(hm) if ns.eind else none,
           'doel': ns.doel | round(0) | int if ns.doel is number else none,
-          'plan_tot': ns.tot | timestamp_custom(hm) if ns.tot else none} }}
+          'plan_tot': ns.tot | timestamp_custom(hm) if ns.tot else none,
+          'momenten': mm.l} }}
   sensor:
     - name: Dynamic ESS volgend moment
       unique_id: dynamic_ess_volgend_moment
@@ -155,6 +202,7 @@
         eind: "{{ volgend.eind }}"
         doel: "{{ volgend.doel }}"
         plan_tot: "{{ volgend.plan_tot }}"
+        momenten: "{{ volgend.momenten }}"
 
 # Dynamic ESS doel-SoC (built 8 Dec 2026, Koos: show the past hours on the 'Dynamic ESS laadplan' chart too): the target
 # SoC of the current quarter from the plan, and in attribute 'vandaag' the target of every quarter since midnight as

@@ -3480,19 +3480,32 @@ views:
       grid_options:
         columns: 12
         rows: 5
-    - type: custom:mushroom-template-card
-      entity: sensor.dynamic_ess_volgend_moment
-      primary: '{% set e = ''sensor.dynamic_ess_volgend_moment'' %}{% set a = states(e) %}{% set b = state_attr(e, ''bezig'') %}{% if a in [''laden'', ''ontladen''] %}{{ ''Nu tot '' ~ state_attr(e, ''eind'') if b else state_attr(e, ''start'') ~ ''-'' ~ state_attr(e, ''eind'') }}{% elif a == ''niets'' %}Tot {{ state_attr(e, ''plan_tot'') }}{% else %}Geen plan{% endif %}'
-      secondary: '{% set e = ''sensor.dynamic_ess_volgend_moment'' %}{% set a = states(e) %}{% if a in [''laden'', ''ontladen''] %}{{ a | capitalize }} tot {{ state_attr(e, ''doel'') }}%{% elif a == ''niets'' %}Niets gepland{% elif a == ''uit'' %}Dynamic ESS uit{% else %}Plan onbekend{% endif %}'
-      icon: '{% set e = ''sensor.dynamic_ess_volgend_moment'' %}{% set a = states(e) %}{{ {''laden'': ''mdi:battery-arrow-up-outline'', ''ontladen'': ''mdi:battery-arrow-down-outline''}.get(a, ''mdi:battery-clock-outline'') }}'
-      color: '{% set e = ''sensor.dynamic_ess_volgend_moment'' %}{% set a = states(e) %}{{ {''laden'': ''green'', ''ontladen'': ''orange'', ''niets'': ''blue-grey''}.get(a, ''disabled'') }}'
+    - type: markdown
+      content: '{% set e = ''sensor.dynamic_ess_volgend_moment'' %}{% set a = states(e) %}{% set m = state_attr(e, ''momenten'') or [] %}{% if a == ''uit'' %}<p>Dynamic ESS uit</p>{% elif a in [''onbekend'', ''unknown'', ''unavailable''] %}<p>Geen plan</p>{% elif not m %}<p>Niets gepland tot {{ state_attr(e, ''plan_tot'') }}</p>{% else %}<table>{% for r in m[:4] %}<tr><td>{{ r.start }}</td><td>-</td><td>{{ r.eind }}</td><td>{{ r.doel }}%</td><td><ha-icon icon="mdi:battery-arrow-{{ ''up'' if r.soort == ''laden'' else ''down'' }}-outline"></ha-icon></td></tr>{% endfor %}</table>{% endif %}'
       tap_action:
         action: more-info
+        entity: sensor.dynamic_ess_volgend_moment
       grid_options:
         columns: 12
         rows: auto
       card_mod:
-        style: 'ha-card { height: 153px !important; --card-primary-font-size: 24px; --card-primary-line-height: 32px; --ha-tile-info-primary-font-size: 24px; --ha-tile-info-primary-line-height: 32px; --tile-info-primary-font-size: 24px; --tile-info-primary-line-height: 32px; }'
+        style:
+          .: |-
+            ha-card { height: 153px !important; display: flex; align-items: center; justify-content: center; padding: 0 24px; box-sizing: border-box; }
+            ha-markdown { padding: 0 !important; }
+          ha-markdown$: |-
+            {% set n = (state_attr('sensor.dynamic_ess_volgend_moment', 'momenten') or []) | count %}{% set fs = 22 if n > 3 else 26 %}{% set lh = 30 if n > 3 else 36 %}
+            table { border-collapse: collapse !important; border: none !important; margin: 0 !important; width: auto !important; font-size: {{ fs }}px; line-height: {{ lh }}px; font-variant-numeric: tabular-nums; }
+            tr, td { border: none !important; background: none !important; }
+            td { padding: 0 !important; white-space: nowrap; }
+            td:nth-child(1), td:nth-child(3), td:nth-child(4) { text-align: right; }
+            td:nth-child(2) { padding: 0 5px !important; }
+            td:nth-child(4) { padding-left: 28px !important; }
+            td:nth-child(5) { padding-left: 14px !important; }
+            ha-icon { --mdc-icon-size: {{ fs + 4 }}px; display: flex; }
+            ha-icon[icon*="arrow-up"] { color: #43a047; }
+            ha-icon[icon*="arrow-down"] { color: #ff9800; }
+            p { margin: 0 !important; font-size: 26px; line-height: 36px; text-align: center; color: var(--secondary-text-color); }
     - type: heading
       heading: Zelfvoorzienend
       icon: mdi:home-lightning-bolt-outline
