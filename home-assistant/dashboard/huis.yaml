@@ -4841,6 +4841,8 @@ views:
     - type: custom:house-charge-limit-card
       entity: input_number.ultraman_laadlimiet
       name: Laadlimiet
+      level_entity: sensor.ultraman_battery_level
+      charging_entity: sensor.ultraman_charging
       grid_options:
         columns: full
     - type: heading
@@ -4970,10 +4972,10 @@ views:
       grid_options:
         columns: 12
     - type: custom:mushroom-template-card
-      entity: sensor.ultraman_battery_level
-      primary: '{% set b = states(''sensor.ultraman_battery_level'') %}Batterij{{ '' '' ~ (b | float | round(0) | int) ~ ''%'' if b | is_number else '''' }}'
-      secondary: '{% set b = states(''sensor.ultraman_battery_level'') %}{% set u = states(''sensor.ultraman_usable_battery_level'') %}{% set r = states(''sensor.ultraman_estimate_battery_range'') %}{% set r = r if r | is_number else states(''sensor.ultraman_ideal_battery_range'') %}{% set l = states(''number.ultraman_charge_limit'') %}{% set ns = namespace(p=[]) %}{% if u | is_number %}{% set ns.p = ns.p + [''bruikbaar '' ~ (u | float | round(0) | int) ~ ''%''] %}{% endif %}{% if r | is_number %}{% set ns.p = ns.p + [(r | float | round(0) | int) ~ '' km bereik''] %}{% endif %}{% if l | is_number %}{% set ns.p = ns.p + [''laadlimiet '' ~ (l | int) ~ ''%''] %}{% endif %}{{ (ns.p | join('', '')) | capitalize if ns.p else ''Nog geen gegevens'' }}'
-      icon: '{% set b = states(''sensor.ultraman_battery_level'') | float(-1) %}{% set chg = ''charging-'' if states(''sensor.ultraman_charging'') in [''charging'', ''starting''] else '''' %}{% set l = (b // 10 * 10) | int %}{{ ''mdi:battery-unknown'' if b < 0 else ''mdi:battery-'' ~ chg ~ (''100'' if chg else '''') if l >= 100 and chg else ''mdi:battery'' if l >= 100 else ''mdi:battery-'' ~ chg ~ ''outline'' if l < 10 else ''mdi:battery-'' ~ chg ~ l }}'
+      entity: sensor.ultraman_ideal_battery_range
+      primary: Bereik
+      secondary: '{% set r = states(''sensor.ultraman_estimate_battery_range'') %}{% set r = r if r | is_number else states(''sensor.ultraman_ideal_battery_range'') %}{{ (r | float | round(0) | int) ~ '' km'' if r | is_number else ''Nog geen gegevens'' }}'
+      icon: mdi:road-variant
       color: '{% set b = states(''sensor.ultraman_battery_level'') | float(-1) %}{{ ''disabled'' if b < 0 else ''red'' if b < 20 else ''orange'' if b < 40 else ''green'' }}'
       multiline_secondary: true
       tap_action:

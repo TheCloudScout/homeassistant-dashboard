@@ -90,7 +90,7 @@ What they taught me, measured on the panel itself in December 2026:
 
 ## The other cards in the same file
 
-- `custom:house-charge-limit-card`: a charge limit slider for a `number` entity. It moves in `step` (default 10) steps, sets the first `daily` (default 80) percent apart from the trip zone above it, and sends one `set_value` when you let go.
+- `custom:house-charge-limit-card`: a charge limit slider for a `number` entity. It moves in `step` (default 10) steps, sets the first `daily` (default 80) percent apart from the trip zone above it, and sends one `set_value` when you let go. Give it a `level_entity` (the car's battery level) and the track becomes the whole battery, from 0: the bright fill with the percentage at its tip is what's in the car now, the dim rest is what isn't charged yet, and only the thumb marks the limit. With a `charging_entity` (`charging`, `starting` or `on`) a bolt shows next to the number and a shimmer runs from the charge up to the limit while the car charges.
 - `custom:house-weather-card`: current weather and an hourly and daily forecast, with Meteocons.
 - `custom:house-rain-card`: the Buienradar two-hour rain graph, from the Scrape sensor, with the forecast text from `text_entity`.
 - `custom:house-radar-card`: the animated Buienradar radar image, cropped and refreshed every `refresh` seconds.

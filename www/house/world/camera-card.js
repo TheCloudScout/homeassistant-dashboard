@@ -2454,7 +2454,8 @@ class HouseCameraCard extends HTMLElement {
 if (!customElements.get('house-camera-card')) customElements.define('house-camera-card', HouseCameraCard);
 
 // Charge limit in steps (10% by default), the daily range up to 80% and the trip range above it, like Tesla's app.
-// The new limit is sent once, when the finger lets go.
+// The new limit is sent once, when the finger lets go. With level_entity the track is the whole battery: the bright
+// fill is the charge in the car, the dim rest is what isn't charged yet, and only the thumb marks the limit.
 class HouseChargeLimitCard extends HTMLElement {
   constructor() {
     super();
@@ -2476,14 +2477,28 @@ class HouseChargeLimitCard extends HTMLElement {
       '.scale{position:relative;height:18px;margin-top:5px}.tick{position:absolute;top:0;transform:translateX(-50%);font-size:11px;' +
       'line-height:13px;color:var(--secondary-text-color)}.tick::before{content:"";display:block;width:1px;height:4px;margin:0 auto 1px;background:currentColor}' +
       '.zones{display:flex;font-size:11px;color:var(--secondary-text-color);margin-top:2px}.zones span{text-align:center}' +
+      '.bar{position:absolute;inset:0;border-radius:inherit;overflow:hidden}' +
+      '.dim{position:absolute;top:0;bottom:0;left:0;background:#1b4020}.dim[hidden],.shine[hidden],.num[hidden],.num ha-icon[hidden]{display:none}' +
+      '.track.lvl{height:32px;border-radius:16px}.track.lvl .trip{background:repeating-linear-gradient(135deg,#4d370d 0 6px,#3b2a0a 6px 12px)}' +
+      '.track.lvl .thumb{height:40px}.fill.daily.low{background:#e53935}' +
+      '.num{position:absolute;top:0;line-height:32px;font-size:13px;font-weight:600;color:#fff;white-space:nowrap;pointer-events:none}' +
+      '.num ha-icon{--mdc-icon-size:14px;margin-right:1px}' +
+      // The shimmer moves with transform only, so it costs the wall panel no layout or paint.
+      '.shine{position:absolute;top:0;bottom:0;overflow:hidden}.shine::after{content:"";position:absolute;inset:0;' +
+      'background:linear-gradient(110deg,transparent 10px,rgba(255,255,255,.22) 10px,rgba(255,255,255,.22) 36px,transparent 36px) 0 0/50px 100% no-repeat;' +
+      'animation:shine 1.6s linear infinite}@keyframes shine{from{transform:translateX(-50px)}to{transform:translateX(100%)}}' +
+      '@media (prefers-reduced-motion:reduce){.shine::after{animation:none;opacity:0}}' +
       '</style><ha-card><div class="head"><ha-icon icon="mdi:battery-charging-high"></ha-icon><span class="name"></span>' +
       '<span class="value"></span><span class="zone"></span></div>' +
-      '<div class="track" role="slider" tabindex="0"><div class="trip"></div><div class="fill daily"></div><div class="fill trip-fill"></div>' +
-      '<div class="split"></div><div class="thumb"></div></div><div class="scale"></div>' +
+      '<div class="track" role="slider" tabindex="0"><div class="bar"><div class="trip"></div><div class="dim" hidden></div>' +
+      '<div class="shine" hidden></div><div class="fill daily"></div><div class="fill trip-fill"></div></div><div class="split"></div>' +
+      '<div class="num" hidden><ha-icon class="bolt" icon="mdi:lightning-bolt" hidden></ha-icon><span class="pct"></span></div>' +
+      '<div class="thumb"></div></div><div class="scale"></div>' +
       '<div class="zones"><span class="zone-daily">Dagelijks</span><span class="zone-trip">Reis</span></div></ha-card>';
     const $ = s => this.shadowRoot.querySelector(s);
     this.el = {name: $('.name'), value: $('.value'), zone: $('.zone'), track: $('.track'), trip: $('.trip'), daily: $('.fill.daily'),
-               tripFill: $('.fill.trip-fill'), split: $('.split'), thumb: $('.thumb'), scale: $('.scale'), zDaily: $('.zone-daily'), zTrip: $('.zone-trip')};
+               tripFill: $('.fill.trip-fill'), split: $('.split'), thumb: $('.thumb'), scale: $('.scale'), zDaily: $('.zone-daily'), zTrip: $('.zone-trip'),
+               dim: $('.dim'), shine: $('.shine'), num: $('.num'), bolt: $('.bolt'), pct: $('.pct')};
     const track = this.el.track;
     track.addEventListener('pointerdown', e => {
       if (this.current() === null) return;
@@ -2514,10 +2529,19 @@ class HouseChargeLimitCard extends HTMLElement {
       const up = e.key === 'ArrowRight' || e.key === 'ArrowUp';
       this.commit(Math.min(max, Math.max(min, this.snapValue(now) + (up ? this.step : -this.step))));
     });
+    // Where the charge's number goes depends on the track's width, which is only known once the card is laid out.
+    this._sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(entries => { this._trackWidth = entries[0].contentRect.width; this.render(); }) : null;
   }
+
+  connectedCallback() { this._sizes?.observe(this.el.track); }
+
+  disconnectedCallback() { this._sizes?.disconnect(); }
 
   setConfig(config) {
     if (!/^(number|input_number)\.[a-z0-9_]+$/.test(config?.entity ?? '')) throw new Error('Set a number entity, e.g. number.<car>_charge_limit.');
+    for (const key of ['level_entity', 'charging_entity']) {
+      if (config[key] !== undefined && !ENTITY_ID.test(config[key])) throw new Error(key + ' must be an entity, e.g. sensor.<car>_battery_level.');
+    }
     for (const key of ['step', 'daily']) {
       if (config[key] !== undefined && !(typeof config[key] === 'number' && config[key] > 0)) throw new Error(key + ' must be a positive number.');
     }
@@ -2541,6 +2565,22 @@ class HouseChargeLimitCard extends HTMLElement {
     return {min, max};
   }
 
+  // The track's scale: the limit's own range, or the whole battery from 0 when the charge is drawn in it.
+  scale() {
+    const {min, max} = this.range();
+    return {lo: this.config.level_entity ? 0 : min, hi: max};
+  }
+
+  // The charge in the car in percent, null when the car hasn't said.
+  level() {
+    const value = Number.parseFloat(this.hass_?.states[this.config?.level_entity]?.state);
+    return Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : null;
+  }
+
+  charging() {
+    return ['charging', 'starting', 'on'].includes(this.hass_?.states[this.config?.charging_entity]?.state);
+  }
+
   // The limit shown: while dragging the finger's position, then the value sent until the car confirms it.
   // Internal state is underscored: HA's card wrapper sets its own properties on every card (preview = false, layout, ...).
   current() {
@@ -2556,9 +2596,9 @@ class HouseChargeLimitCard extends HTMLElement {
   }
 
   snap(clientX) {
-    const {min, max} = this.range(), r = this.el.track.getBoundingClientRect();
+    const {lo, hi} = this.scale(), r = this.el.track.getBoundingClientRect();
     const share = r.width ? Math.min(1, Math.max(0, (clientX - r.left) / r.width)) : 0;
-    return this.snapValue(min + share * (max - min));
+    return this.snapValue(lo + share * (hi - lo));
   }
 
   commit(value) {
@@ -2572,8 +2612,8 @@ class HouseChargeLimitCard extends HTMLElement {
 
   render() {
     if (!this.config) return;
-    const {min, max} = this.range(), span = max - min || 1;
-    const at = v => ((Math.min(max, Math.max(min, v)) - min) / span * 100);
+    const {min, max} = this.range(), {lo, hi} = this.scale(), span = hi - lo || 1;
+    const at = v => ((Math.min(hi, Math.max(lo, v)) - lo) / span * 100);
     const now = this.current();
     const split = at(this.daily);
     const trip = now !== null && now > this.daily;
@@ -2589,26 +2629,63 @@ class HouseChargeLimitCard extends HTMLElement {
     this.el.trip.style.width = (100 - split) + '%';
     this.el.split.style.left = split + '%';
     const pos = now === null ? 0 : at(now);
-    this.el.daily.style.width = Math.min(pos, split) + '%';
-    this.el.daily.classList.toggle('round', pos >= 100);
+    // With a level entity the fills draw the charge in the car; without one they draw the limit, as before.
+    const whole = Boolean(this.config.level_entity), level = whole ? this.level() : null;
+    const fill = whole ? (level === null ? 0 : at(level)) : pos;
+    this.el.track.classList.toggle('lvl', whole);
+    this.el.dim.hidden = !whole;
+    this.el.dim.style.width = split + '%';
+    this.el.daily.style.width = Math.min(fill, split) + '%';
+    this.el.daily.classList.toggle('round', fill >= 100);
+    this.el.daily.classList.toggle('low', level !== null && level < 20);
     this.el.tripFill.style.left = split + '%';
-    this.el.tripFill.style.width = Math.max(0, pos - split) + '%';
-    this.el.tripFill.classList.toggle('round', pos >= 100);
+    this.el.tripFill.style.width = Math.max(0, fill - split) + '%';
+    this.el.tripFill.classList.toggle('round', fill >= 100);
     this.el.thumb.style.left = pos + '%';
-    this.el.zDaily.style.width = split + '%';
+    const charging = level !== null && this.charging();
+    // The shimmer runs through what this charge still has to add.
+    const adding = charging && now !== null && pos > fill;
+    this.el.shine.hidden = !adding;
+    if (adding) {
+      this.el.shine.style.left = fill + '%';
+      this.el.shine.style.width = (pos - fill) + '%';
+    }
+    this.el.num.hidden = level === null;
+    if (level !== null) {
+      setText(this.el.pct, Math.round(level) + '%');
+      this.el.bolt.hidden = !charging;
+      this.el.track.setAttribute('aria-valuetext', (now === null ? '' : Math.round(now) + '%, ') + 'accu ' + Math.round(level) + '%');
+      const room = charging ? 62 : 46;
+      if (fill < 15 || (this._trackWidth && fill / 100 * this._trackWidth < room + 8)) {
+        // Too little charge to hold the number: it goes right after the fill.
+        this.el.num.style.left = 'calc(' + fill + '% + 8px)';
+        this.el.num.style.right = 'auto';
+      } else {
+        // The number ends at the tip of the charge. With the limit below the charge it ends left of the thumb,
+        // and just above the daily line it ends left of that line, so neither runs through it.
+        let end = now === null ? fill : Math.min(fill, pos);
+        if (end > split && this._trackWidth && (end - split) / 100 * this._trackWidth < room) end = split;
+        this.el.num.style.left = 'auto';
+        this.el.num.style.right = 'calc(' + (100 - end) + '% + 8px)';
+      }
+    } else {
+      this.el.track.removeAttribute('aria-valuetext');
+    }
+    this.el.zDaily.style.marginLeft = at(min) + '%';
+    this.el.zDaily.style.width = (split - at(min)) + '%';
     this.el.zTrip.style.width = (100 - split) + '%';
-    const key = min + '|' + max + '|' + this.step;
+    const key = lo + '|' + min + '|' + max + '|' + this.step;
     if (key !== this.scaleKey) {
       this.scaleKey = key;
-      const ticks = [];
-      for (let v = min; v <= max + 1e-9; v += this.step) {
+      const values = lo < min ? [lo] : [];
+      for (let v = min; v <= max + 1e-9; v += this.step) values.push(v);
+      this.el.scale.replaceChildren(...values.map(v => {
         const tick = document.createElement('span');
         tick.className = 'tick';
         tick.style.left = at(v) + '%';
         tick.textContent = Math.round(v);
-        ticks.push(tick);
-      }
-      this.el.scale.replaceChildren(...ticks);
+        return tick;
+      }));
     }
   }
 
