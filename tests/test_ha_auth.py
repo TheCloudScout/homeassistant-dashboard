@@ -178,6 +178,15 @@ class TokenTests(HaTestCase):
         self.assertEqual(self.kc.item["refresh_token"], "R1")
         self.assertAlmostEqual(self.kc.item["expires_at"], before + 1800 - 60, delta=5)
 
+    def test_refresh_uses_the_address_the_token_was_made_with(self):
+        # HA only refreshes a token for the client_id it was made with. Another session may have logged in
+        # through another address (homeassistant.local instead of the IP), so CLIENT_ID can be the wrong one.
+        self.kc.item = {**make_token(expires_in_s=-10), "client_id": "http://other.test:8123/"}  # scrub:allow
+        self.http.answer = {"access_token": "A2", "expires_in": 1800, "token_type": "Bearer"}  # scrub:allow
+        self.assertEqual(ha.token(), "A2")
+        self.assertEqual(self.http.calls[0][1]["client_id"], "http://other.test:8123/")
+        self.assertEqual(self.kc.item["client_id"], "http://other.test:8123/")
+
     def test_placeholder_host_asks_for_ha_url(self):
         # The public copy of the helper ships with a placeholder host: it must ask for HA_URL, not try to connect.
         self.kc.item = make_token(expires_in_s=-1)
@@ -361,6 +370,7 @@ class CommandTests(HaTestCase):
         self.assertEqual(self.http.calls[-1], ("/auth/token", {"grant_type": "authorization_code", "code": "CODE",
                                                                "client_id": ha.CLIENT_ID}))
         self.assertEqual((self.kc.item["access_token"], self.kc.item["refresh_token"]), ("A2", "R2"))
+        self.assertEqual(self.kc.item["client_id"], ha.CLIENT_ID)
         self.revoke.assert_called_once_with("R1")
         self.assertEqual(self.out.getvalue(), "logged in, token stored in the Keychain, previous token revoked\n")
         self.assertEqual(self.err.getvalue(), "")

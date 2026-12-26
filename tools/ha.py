@@ -131,6 +131,7 @@ def _authorize(username, password, code):
     tok = _post_form("/auth/token", {"grant_type": "authorization_code", "code": res["result"],
                                      "client_id": CLIENT_ID})
     tok["expires_at"] = time.time() + tok["expires_in"] - 60
+    tok["client_id"] = CLIENT_ID  # HA only refreshes a token for the address it was made with
     return tok
 
 
@@ -272,8 +273,9 @@ def tokens():
     tok = _load()
     if time.time() > tok["expires_at"]:
         try:
+            # Another session may have logged in through another address (host name or IP): use the token's own.
             new = _post_form("/auth/token", {"grant_type": "refresh_token", "refresh_token": tok["refresh_token"],  # scrub:allow
-                                             "client_id": CLIENT_ID})
+                                             "client_id": tok.get("client_id", CLIENT_ID)})
         except urllib.error.HTTPError as e:
             # A server error or an unreachable HA (any other OSError) passes through, so callers can retry.
             if e.code >= 500:
