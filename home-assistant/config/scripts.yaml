@@ -134,6 +134,22 @@ muziek_woonkamer:
   - action: media_player.turn_on
     target:
       entity_id: media_player.tx_nr809_2
+  - alias: 'Even wachten: een dode verbinding met de Onkyo valt pas op na het eerste
+      commando'
+    delay:
+      seconds: 1
+  - alias: Niet aan? Wacht op de nieuwe verbinding en zet hem nog eens aan
+    if:
+    - condition: template
+      value_template: '{{ not is_state(''media_player.tx_nr809_2'', ''on'') }}'
+    then:
+    - wait_template: '{{ states(''media_player.tx_nr809_2'') not in [''unavailable'',
+        ''unknown''] }}'
+      timeout: 00:00:10
+      continue_on_timeout: true
+    - action: media_player.turn_on
+      target:
+        entity_id: media_player.tx_nr809_2
   - wait_template: '{{ is_state(''media_player.tx_nr809_2'', ''on'') }}'
     timeout: 00:00:10
     continue_on_timeout: true
