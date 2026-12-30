@@ -3499,6 +3499,8 @@ if (!customElements.get('house-corner-card')) customElements.define('house-corne
 //   {entity, icon, popup (a pop-up of the house camera card, else HA's dialog), levels: [{upto, rgb, badge}, ..., {rgb}],
 //    alert: {entity, state (default 'on'), icon, rgb}}. The first level whose upto is above the value gives the colour
 //    (and a small badge icon); while the alert entity has its state, its icon and colour take over.
+// humidity: a humidity sensor in the room, as a round button with the whole percentage in it. Always the rightmost one, so it
+//   lines up between rooms; the corner button moves to its left. A tap opens HA's own dialog with the history.
 const CLIMATE_LOOK = {
   heat: {label: 'Verwarmen', rgb: '255,152,0'}, cool: {label: 'Koelen', rgb: '33,150,243'},
   heat_cool: {label: 'Auto', rgb: '76,175,80'}, auto: {label: 'Auto', rgb: '76,175,80'},
@@ -3517,8 +3519,11 @@ class HouseClimateCard extends HTMLElement {
       'ha-card{position:relative}.corner{position:absolute;top:8px;right:8px;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;' +
       'background:rgba(var(--rgb),.2);color:rgb(var(--rgb))}.corner ha-icon{--mdc-icon-size:24px;display:flex}' +
       '.corner .badge{position:absolute;top:-4px;right:-4px;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;' +
-      'background:rgb(var(--rgb));color:#fff}.corner .badge ha-icon{--mdc-icon-size:12px}' +
+      'background:rgb(var(--rgb));color:#fff}.corner .badge[hidden]{display:none}.corner .badge ha-icon{--mdc-icon-size:12px}' +
       '.corner.alert{animation:busy 1s ease-in-out infinite}.has-corner .dev:last-of-type .top{padding-right:48px}' +
+      '.corner.humidity{font-size:14px;font-weight:600;letter-spacing:-.2px;font-variant-numeric:tabular-nums;white-space:nowrap}.humidity small{font-size:10px}' +
+      '.has-humidity .corner:not(.humidity){right:56px}.has-humidity .dev:last-of-type .top{padding-right:48px}' +
+      '.has-corner.has-humidity .dev:last-of-type .top{padding-right:96px}' +
       '.dev+.dev{padding-left:8px;border-left:1px solid rgba(127,127,127,.22)}' +
       'button{font:inherit;color:inherit;border:0;margin:0;padding:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}' +
       'button:disabled{cursor:default;opacity:.4}' +
@@ -3561,12 +3566,16 @@ class HouseClimateCard extends HTMLElement {
       }
       if (corner.alert !== undefined && !/^[a-z_]+\.[a-z0-9_]+$/.test(corner.alert?.entity ?? '')) throw new Error('corner.alert needs an entity.');
     }
+    const humidity = config.humidity;
+    if (humidity !== undefined && !/^sensor\.[a-z0-9_]+$/.test(humidity)) throw new Error('humidity must be a sensor, e.g. sensor.badkamer_humidity.');
     for (const d of this.devices) clearTimeout(d.timer);
     this.config = config;
     this.card.replaceChildren();
     this.devices = list.map(conf => this.build(conf, list.length === 1));
     this.corner = corner ? this.buildCorner(corner) : null;
     this.card.classList.toggle('has-corner', Boolean(corner));
+    this.humidity = humidity ? this.buildHumidity(humidity) : null;
+    this.card.classList.toggle('has-humidity', Boolean(humidity));
     if (this.hass_) this.render();
   }
 
@@ -3599,6 +3608,31 @@ class HouseClimateCard extends HTMLElement {
     if (!this.hass_) return;
     for (const d of this.devices) this.renderDevice(d);
     if (this.corner) this.renderCorner();
+    if (this.humidity) this.renderHumidity();
+  }
+
+  buildHumidity(entity) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'corner humidity';
+    button.innerHTML = '<span><span class="pct"></span><small>%</small></span>';
+    button.addEventListener('click', () => {
+      this.dispatchEvent(new CustomEvent('hass-more-info', {detail: {entityId: entity}, bubbles: true, composed: true}));
+    });
+    this.card.append(button);
+    return {entity, button, value: button.querySelector('.pct'), unit: button.querySelector('small'), key: undefined};
+  }
+
+  renderHumidity() {
+    const h = this.humidity;
+    const value = Number(this.hass_.states[h.entity]?.state);
+    const text = Number.isFinite(value) ? String(Math.round(value)) : '-';
+    if (text === h.key) return;
+    h.key = text;
+    h.value.textContent = text;
+    h.unit.hidden = text === '-';
+    h.button.style.setProperty('--rgb', text === '-' ? '158,158,158' : '3,169,244');
+    h.button.setAttribute('aria-label', 'Luchtvochtigheid ' + (text === '-' ? 'niet beschikbaar' : text + '%'));
   }
 
   buildCorner(conf) {

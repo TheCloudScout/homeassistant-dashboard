@@ -790,12 +790,264 @@ views:
             - type: tile
               entity: sensor.frient_a_s_aqszb_110_temperature
               name: Temperatuur
-          - type: history-graph
-            title: Vluchtige stoffen (VOC), laatste 24 uur
-            hours_to_show: 24
-            entities:
+          - type: custom:apexcharts-card
+            header:
+              show: true
+              title: Vluchtige stoffen (VOC), laatste 24 uur
+              show_states: false
+              colorize_states: false
+            graph_span: 24h
+            yaxis:
+            - min: 0
+              max: ~95
+              decimals: 1
+              apex_config:
+                tickAmount: 1
+                labels:
+                  show: false
+            apex_config:
+              annotations:
+                yaxis:
+                - y: 8.062
+                  borderColor: '#8bc34a'
+                  strokeDashArray: 4
+                  opacity: 0.9
+                  label:
+                    text: '65'
+                    position: left
+                    textAnchor: end
+                    offsetX: -6
+                    offsetY: 7
+                    borderWidth: 0
+                    style:
+                      background: transparent
+                      color: '#8bc34a'
+                      fontSize: 11px
+                      fontWeight: 600
+                      padding:
+                        left: 0
+                        right: 0
+                        top: 0
+                        bottom: 0
+                - y: 8.062
+                  borderColor: transparent
+                  strokeDashArray: 0
+                  label:
+                    text: Goed
+                    position: right
+                    textAnchor: start
+                    offsetX: 6
+                    offsetY: 7
+                    borderWidth: 0
+                    style:
+                      background: transparent
+                      color: '#8bc34a'
+                      fontSize: 11px
+                      fontWeight: 600
+                      padding:
+                        left: 0
+                        right: 0
+                        top: 0
+                        bottom: 0
+                - y: 14.832
+                  borderColor: '#ffc107'
+                  strokeDashArray: 4
+                  opacity: 0.9
+                  label:
+                    text: '220'
+                    position: left
+                    textAnchor: end
+                    offsetX: -6
+                    offsetY: 7
+                    borderWidth: 0
+                    style:
+                      background: transparent
+                      color: '#ffc107'
+                      fontSize: 11px
+                      fontWeight: 600
+                      padding:
+                        left: 0
+                        right: 0
+                        top: 0
+                        bottom: 0
+                - y: 14.832
+                  borderColor: transparent
+                  strokeDashArray: 0
+                  label:
+                    text: Matig
+                    position: right
+                    textAnchor: start
+                    offsetX: 6
+                    offsetY: 7
+                    borderWidth: 0
+                    style:
+                      background: transparent
+                      color: '#ffc107'
+                      fontSize: 11px
+                      fontWeight: 600
+                      padding:
+                        left: 0
+                        right: 0
+                        top: 0
+                        bottom: 0
+                - y: 25.69
+                  borderColor: '#ff9800'
+                  strokeDashArray: 4
+                  opacity: 0.9
+                  label:
+                    text: '660'
+                    position: left
+                    textAnchor: end
+                    offsetX: -6
+                    offsetY: 7
+                    borderWidth: 0
+                    style:
+                      background: transparent
+                      color: '#ff9800'
+                      fontSize: 11px
+                      fontWeight: 600
+                      padding:
+                        left: 0
+                        right: 0
+                        top: 0
+                        bottom: 0
+                - y: 25.69
+                  borderColor: transparent
+                  strokeDashArray: 0
+                  label:
+                    text: Slecht
+                    position: right
+                    textAnchor: start
+                    offsetX: 6
+                    offsetY: 7
+                    borderWidth: 0
+                    style:
+                      background: transparent
+                      color: '#ff9800'
+                      fontSize: 11px
+                      fontWeight: 600
+                      padding:
+                        left: 0
+                        right: 0
+                        top: 0
+                        bottom: 0
+                - y: 46.904
+                  borderColor: '#f44336'
+                  strokeDashArray: 4
+                  opacity: 0.9
+                  label:
+                    text: '2200'
+                    position: left
+                    textAnchor: end
+                    offsetX: -6
+                    offsetY: 7
+                    borderWidth: 0
+                    style:
+                      background: transparent
+                      color: '#f44336'
+                      fontSize: 11px
+                      fontWeight: 600
+                      padding:
+                        left: 0
+                        right: 0
+                        top: 0
+                        bottom: 0
+                - y: 46.904
+                  borderColor: transparent
+                  strokeDashArray: 0
+                  label:
+                    text: Ongezond
+                    position: right
+                    textAnchor: start
+                    offsetX: 6
+                    offsetY: 7
+                    borderWidth: 0
+                    style:
+                      background: transparent
+                      color: '#f44336'
+                      fontSize: 11px
+                      fontWeight: 600
+                      padding:
+                        left: 0
+                        right: 0
+                        top: 0
+                        bottom: 0
+                - y: 74.162
+                  borderColor: '#f44336'
+                  strokeDashArray: 4
+                  opacity: 0.9
+                  label:
+                    text: '5500'
+                    position: left
+                    textAnchor: end
+                    offsetX: -6
+                    offsetY: 7
+                    borderWidth: 0
+                    style:
+                      background: transparent
+                      color: '#f44336'
+                      fontSize: 11px
+                      fontWeight: 600
+                      padding:
+                        left: 0
+                        right: 0
+                        top: 0
+                        bottom: 0
+                - y: 74.162
+                  borderColor: transparent
+                  strokeDashArray: 0
+                  label:
+                    text: Boven schaal
+                    position: right
+                    textAnchor: start
+                    offsetX: 6
+                    offsetY: 7
+                    borderWidth: 0
+                    style:
+                      background: transparent
+                      color: '#f44336'
+                      fontSize: 11px
+                      fontWeight: 600
+                      padding:
+                        left: 0
+                        right: 0
+                        top: 0
+                        bottom: 0
+              grid:
+                show: false
+                padding:
+                  left: 28
+                  right: 82
+              legend:
+                show: false
+              chart:
+                height: 340
+              xaxis:
+                labels:
+                  datetimeFormatter:
+                    hour: HH:mm
+              tooltip:
+                x:
+                  format: ddd HH:mm
+                y:
+                  formatter: "EVAL:function(value) {\n  if (value === null || value === undefined) return undefined;\n  return '<strong>' + Math.round(value * value).toLocaleString('nl-NL') + ' ppb</strong>';\n}"
+            series:
             - entity: sensor.frient_a_s_aqszb_110_volatile_organic_compounds_parts
               name: VOC
+              type: line
+              color: '#4c8bf5'
+              stroke_width: 2
+              curve: straight
+              transform: return Math.sqrt(Math.max(Number(x), 0));
+              group_by:
+                func: avg
+                duration: 5min
+                fill: last
+              show:
+                legend_value: false
+            layout: classic
+            modern_tooltip:
+              enabled: false
           - - type: tile
               entity: sensor.frient_a_s_aqszb_110_battery
               name: Batterij luchtsensor
@@ -3118,6 +3370,7 @@ views:
       - entity: climate.badkamer
         name: Badkamer
         icon: mdi:radiator
+      humidity: sensor.sonoff_snzb_02wd_humidity
     - type: custom:house-climate-card
       devices:
       - entity: climate.kastenkamer
@@ -3133,6 +3386,7 @@ views:
       - entity: climate.garage
         name: Garage
         icon: mdi:radiator
+      humidity: sensor.frient_a_s_aqszb_110_humidity
       corner:
         entity: sensor.frient_a_s_aqszb_110_volatile_organic_compounds_parts
         icon: mdi:air-filter
@@ -3146,9 +3400,7 @@ views:
           rgb: 255,193,7
         - upto: 2200
           rgb: 255,152,0
-          badge: mdi:window-open-variant
         - rgb: 244,67,54
-          badge: mdi:window-open-variant
         alert:
           entity: binary_sensor.frient_a_s_smszb_120
           icon: mdi:smoke-detector-variant-alert
