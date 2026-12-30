@@ -3494,6 +3494,8 @@ if (!customElements.get('house-corner-card')) customElements.define('house-corne
 // - and + buttons for the target (the wall panel is a touch screen). A tap on the name opens HA's own dialog.
 // A device with `on_mode` (an air conditioner, an infrared panel) is switched with its icon: off, or on in that mode.
 // Changing its target while it is off switches it on in that mode too. The target is sent 1 s after the last tap.
+// A radiator (no on_mode) only lights up when it asks for heat. Evohome doesn't report that (no hvac_action) and calls
+// every target above its 5° minimum 'heat', so the card compares the target with the room temperature itself.
 // devices: [{entity: climate.x, name, icon, on_mode}]
 // corner: a round button at the top right for one more sensor in the room, e.g. air quality:
 //   {entity, icon, popup (a pop-up of the house camera card, else HA's dialog), levels: [{upto, rgb, badge}, ..., {rgb}],
@@ -3505,8 +3507,9 @@ const CLIMATE_LOOK = {
   heat: {label: 'Verwarmen', rgb: '255,152,0'}, cool: {label: 'Koelen', rgb: '33,150,243'},
   heat_cool: {label: 'Auto', rgb: '76,175,80'}, auto: {label: 'Auto', rgb: '76,175,80'},
   dry: {label: 'Drogen', rgb: '255,193,7'}, fan_only: {label: 'Ventileren', rgb: '0,188,212'},
-  off: {label: 'Uit', rgb: '158,158,158'},
+  off: {label: 'Uit', rgb: '158,158,158'}, idle: {label: 'Inactief', rgb: '158,158,158'},
 };
+const CLIMATE_MODES = Object.keys(CLIMATE_LOOK).filter(mode => mode !== 'idle');
 
 class HouseClimateCard extends HTMLElement {
   constructor() {
@@ -3530,7 +3533,7 @@ class HouseClimateCard extends HTMLElement {
       '.top{display:flex;align-items:center;gap:8px;min-width:0;height:40px}' +
       '.icon{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;' +
       'background:rgba(var(--rgb),.2);color:rgb(var(--rgb));transition:background .2s,color .2s}' +
-      '.off .icon{background:rgba(127,127,127,.2);color:var(--secondary-text-color)}' +
+      '.off .icon,.idle .icon{background:rgba(127,127,127,.2);color:var(--secondary-text-color)}' +
       '.icon ha-icon{--mdc-icon-size:24px;display:flex}' +
       '.power .icon{box-shadow:inset 0 0 0 1.5px rgba(var(--rgb),.55)}.power.off .icon{box-shadow:inset 0 0 0 1.5px rgba(127,127,127,.45)}' +
       '.busy .icon{animation:busy 1s ease-in-out infinite}@keyframes busy{50%{opacity:.45}}' +
@@ -3544,7 +3547,7 @@ class HouseClimateCard extends HTMLElement {
       '.wide .step{width:72px}.dev:not(.wide) .ctl{gap:4px}.dev:not(.wide) .step{width:44px}' +
       '.target{flex:1;min-width:0;text-align:center;font-size:21px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}' +
       '.dev:not(.wide) .target{font-size:19px}' +
-      '.off .target{color:var(--secondary-text-color)}.pending .target{color:rgb(var(--rgb))}.off.pending .target{color:var(--primary-text-color)}' +
+      '.off .target{color:var(--secondary-text-color)}.pending .target{color:rgb(var(--rgb))}.off.pending .target,.idle.pending .target{color:var(--primary-text-color)}' +
       '</style><ha-card></ha-card>';
     this.card = this.shadowRoot.querySelector('ha-card');
     this.devices = [];
@@ -3555,7 +3558,7 @@ class HouseClimateCard extends HTMLElement {
     if (!Array.isArray(list) || !list.length || list.length > 3) throw new Error('devices must be a list of 1 to 3 climate entities.');
     for (const d of list) {
       if (!/^climate\.[a-z0-9_]+$/.test(d?.entity ?? '')) throw new Error('Every device needs a climate entity, e.g. climate.woonkamer.');
-      if (d.on_mode !== undefined && !CLIMATE_LOOK[d.on_mode]) throw new Error('on_mode must be one of ' + Object.keys(CLIMATE_LOOK).join(', ') + '.');
+      if (d.on_mode !== undefined && !CLIMATE_MODES.includes(d.on_mode)) throw new Error('on_mode must be one of ' + CLIMATE_MODES.join(', ') + '.');
       for (const key of ['name', 'icon']) if (d[key] !== undefined && typeof d[key] !== 'string') throw new Error(key + ' must be text.');
     }
     const corner = config.corner;
@@ -3679,18 +3682,28 @@ class HouseClimateCard extends HTMLElement {
     if (key === d.key) return;
     d.key = key;
     const unavailable = !s || s.state === 'unavailable' || s.state === 'unknown';
-    const look = CLIMATE_LOOK[s?.state] ?? CLIMATE_LOOK.heat;
+    const target = d.pending ?? a.temperature;
+    const idle = !unavailable && this.idle(d, s, target);
+    const look = idle ? CLIMATE_LOOK.idle : CLIMATE_LOOK[s?.state] ?? CLIMATE_LOOK.heat;
     d.el.classList.toggle('off', unavailable || s.state === 'off');
+    d.el.classList.toggle('idle', idle);
     d.el.classList.toggle('pending', d.pending !== undefined);
     d.el.classList.toggle('busy', Boolean(d.busy));
     d.el.style.setProperty('--rgb', look.rgb);
     d.name.textContent = d.conf.name ?? a.friendly_name ?? d.conf.entity;
     const current = Number.isFinite(a.current_temperature) ? ' · ' + this.format(a.current_temperature, 1) + '°' : '';
     d.state.textContent = unavailable ? 'Niet beschikbaar' : look.label + current;
-    const target = d.pending ?? a.temperature;
     d.target.textContent = Number.isFinite(target) ? this.format(target, this.digits(a)) + '°' : '-';
     for (const button of [d.minus, d.plus]) button.disabled = unavailable || !Number.isFinite(target);
     d.icon.disabled = unavailable && Boolean(d.conf.on_mode);
+  }
+
+  // On, but not asking for heat. Without a target or a room temperature there is nothing to compare: then it counts as heating.
+  idle(d, s, target) {
+    if (d.conf.on_mode || s.state !== 'heat') return false;
+    const {hvac_action, current_temperature: current} = s.attributes;
+    if (hvac_action) return hvac_action !== 'heating' && hvac_action !== 'preheating';
+    return Number.isFinite(target) && Number.isFinite(current) && target <= current;
   }
 
   digits(a) { return (a.target_temp_step ?? 0.5) < 1 ? 1 : 0; }
